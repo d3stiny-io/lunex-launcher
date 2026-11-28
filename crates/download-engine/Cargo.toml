@@ -1,0 +1,13 @@
+[package]
+name = "download-engine"
+description = "Streaming HTTPS downloads with SHA-1 verification, progress and cancel"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+integrity-verifier = { path = "../integrity-verifier" }
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = { version = "2", default-features = false, features = ["tls"] }

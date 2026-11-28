@@ -8,7 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,19 +108,15 @@ object DownloadManager {
         setTask(item.id) { it.copy(phase = Phase.Metadata, message = null) }
 
         val jsonFile = File(dir, "${item.id}.json")
-        fetch(item.url, jsonFile, MAX_JSON_BYTES, 0L) { _, _, _ -> }
-        if (item.sha1 != null) verifyOrDelete(jsonFile, item.sha1)
+        fetch(item.url, jsonFile, MAX_JSON_BYTES, 0L, item.sha1) { _, _, _ -> }
 
         val client = parseClient(jsonFile.readText(), item.id)
         setTask(item.id) { it.copy(phase = Phase.Downloading, bytes = 0, total = client.size) }
 
         val part = File(dir, "client.jar.part")
-        fetch(client.url, part, MAX_JAR_BYTES, client.size) { bytes, total, speed ->
+        fetch(client.url, part, MAX_JAR_BYTES, client.size, client.sha1) { bytes, total, speed ->
             setTask(item.id) { it.copy(bytes = bytes, total = total, bytesPerSec = speed) }
         }
-
-        setTask(item.id) { it.copy(phase = Phase.Verifying, bytesPerSec = 0) }
-        verifyOrDelete(part, client.sha1)
 
         val jar = File(dir, "client.jar")
         if (jar.exists()) jar.delete()
@@ -144,53 +140,39 @@ object DownloadManager {
         }
     }
 
+    /** Rust downloads and hash-checks the file; this only polls its progress. */
     private suspend fun fetch(
         url: String,
         dest: File,
         maxBytes: Long,
         expectedTotal: Long,
+        sha1: String?,
         onProgress: (Long, Long, Long) -> Unit,
     ) {
-        require(url.startsWith("https://")) { "Refusing to download over an insecure connection" }
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val id = NativeBridge.downloadStart(url, dest.absolutePath, sha1 ?: "", maxBytes, expectedTotal)
+        if (id == 0L) error("Could not start the download (native core unavailable)")
         try {
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            conn.setRequestProperty("User-Agent", "LunexLauncher/0.1")
-            val code = conn.responseCode
-            if (code != 200) error("Server returned HTTP $code")
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: expectedTotal
-            if (total > maxBytes) error("File is larger than the allowed limit")
-
-            var done = 0L
-            var windowStart = System.nanoTime()
-            var windowBytes = 0L
-            val buf = ByteArray(64 * 1024)
-            conn.inputStream.use { input ->
-                dest.outputStream().use { out ->
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        windowBytes += n
-                        if (done > maxBytes) error("File exceeded the allowed size")
-                        val elapsed = System.nanoTime() - windowStart
-                        if (elapsed >= 500_000_000L) {
-                            onProgress(done, total, windowBytes * 1_000_000_000L / elapsed)
-                            windowStart = System.nanoTime()
-                            windowBytes = 0
-                        }
-                    }
+            while (true) {
+                delay(250)
+                val status = JSONObject(NativeBridge.downloadStatus(id))
+                if (status.has("error")) error(status.getString("error"))
+                onProgress(
+                    status.getLong("bytes"),
+                    status.getLong("total"),
+                    status.getLong("bytes_per_sec"),
+                )
+                when (status.getString("state")) {
+                    "running" -> Unit
+                    "done" -> return
+                    "cancelled" -> throw CancellationException("Cancelled")
+                    else -> error(status.optString("message", "Download failed"))
                 }
             }
-            onProgress(done, total, 0)
-        } catch (e: Throwable) {
-            dest.delete()
+        } catch (e: CancellationException) {
+            NativeBridge.downloadCancel(id)
             throw e
         } finally {
-            conn.disconnect()
+            NativeBridge.downloadForget(id)
         }
     }
 }

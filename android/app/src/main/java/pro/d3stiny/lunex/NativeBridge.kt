@@ -28,6 +28,24 @@ object NativeBridge {
     @JvmStatic
     external fun nativeCheckLaunch(requirementsJson: String): String
 
+    @JvmStatic
+    external fun nativeDownloadStart(
+        url: String,
+        dest: String,
+        sha1: String,
+        maxBytes: Long,
+        expectedTotal: Long,
+    ): Long
+
+    @JvmStatic
+    external fun nativeDownloadStatus(id: Long): String
+
+    @JvmStatic
+    external fun nativeDownloadCancel(id: Long)
+
+    @JvmStatic
+    external fun nativeDownloadForget(id: Long)
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 
@@ -46,4 +64,25 @@ object NativeBridge {
 
     fun checkLaunch(requirementsJson: String): String =
         if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
+
+    /** Returns a job id, or 0 when the download could not be started. */
+    fun downloadStart(
+        url: String,
+        dest: String,
+        sha1: String,
+        maxBytes: Long,
+        expectedTotal: Long,
+    ): Long =
+        if (loaded) nativeDownloadStart(url, dest, sha1, maxBytes, expectedTotal) else 0L
+
+    fun downloadStatus(id: Long): String =
+        if (loaded) nativeDownloadStatus(id) else NOT_LOADED
+
+    fun downloadCancel(id: Long) {
+        if (loaded) nativeDownloadCancel(id)
+    }
+
+    fun downloadForget(id: Long) {
+        if (loaded) nativeDownloadForget(id)
+    }
 }

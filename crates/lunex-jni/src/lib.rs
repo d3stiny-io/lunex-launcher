@@ -3,7 +3,7 @@
 
 use engine_provider_api::CompatibilityStatus;
 use jni::objects::{JClass, JString};
-use jni::sys::jstring;
+use jni::sys::{jlong, jstring};
 use jni::JNIEnv;
 use version_manager::VersionKind;
 
@@ -162,6 +162,60 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeCheckLaunch(
         Err(_) => INVALID_ARGS.to_string(),
     };
     to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeDownloadStart(
+    mut env: JNIEnv,
+    _class: JClass,
+    url: JString,
+    dest: JString,
+    sha1: JString,
+    max_bytes: jlong,
+    expected_total: jlong,
+) -> jlong {
+    let Some((u, d)) = read_two(&mut env, &url, &dest) else {
+        return 0;
+    };
+    let Ok(hash) = env.get_string(&sha1).map(String::from) else {
+        return 0;
+    };
+    let expected = if hash.is_empty() { None } else { Some(hash) };
+    let id = download_engine::jobs::start(
+        u,
+        std::path::PathBuf::from(d),
+        expected,
+        max_bytes.max(0) as u64,
+        expected_total.max(0) as u64,
+    );
+    id as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeDownloadStatus(
+    env: JNIEnv,
+    _class: JClass,
+    id: jlong,
+) -> jstring {
+    to_jstring(&env, &download_engine::jobs::status_json(id as u64))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeDownloadCancel(
+    _env: JNIEnv,
+    _class: JClass,
+    id: jlong,
+) {
+    download_engine::jobs::cancel(id as u64);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeDownloadForget(
+    _env: JNIEnv,
+    _class: JClass,
+    id: jlong,
+) {
+    download_engine::jobs::forget(id as u64);
 }
 
 #[cfg(test)]
