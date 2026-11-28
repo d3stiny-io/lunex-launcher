@@ -1,0 +1,38 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify APK metadata
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)aapt2"
+          "$AAPT2" dump badging "$APK" | head -n 3
+          "$AAPT2" dump badging "$APK" | grep -q "package: name='pro.d3stiny.lunex'"
+          mkdir -p dist
+          cp "$APK" dist/Lunex-Launcher-dev-debug.apk
+          (cd dist && sha256sum Lunex-Launcher-dev-debug.apk | tee Lunex-Launcher-dev-debug.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lunex-launcher-dev-debug
+          path: dist/

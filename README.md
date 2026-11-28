@@ -14,7 +14,7 @@ compatible independent implementations.
 | Engine provider API (compatibility labels, provider trait) | Done, unit tested |
 | Provider manifest parser and validator | Done, unit tested |
 | Compatibility checker | Done, unit tested |
-| Android app (Kotlin / Compose) | Not started |
+| Android app skeleton (welcome screen, Microsoft sign-in Coming Soon) | Debug build via CI, not released |
 | Version manager, downloads, installations | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
 | Rust-based Java-compatible engines (e.g. Horizon) | Not verified |
