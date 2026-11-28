@@ -1,0 +1,11 @@
+[package]
+name = "version-manager"
+description = "Parsing and filtering of Mojang's version manifest"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

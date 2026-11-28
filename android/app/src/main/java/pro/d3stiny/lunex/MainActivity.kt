@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import pro.d3stiny.lunex.ui.LunexApp
 import pro.d3stiny.lunex.ui.LunexTheme
-import pro.d3stiny.lunex.ui.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LunexTheme {
-                WelcomeScreen()
+                LunexApp()
             }
         }
     }

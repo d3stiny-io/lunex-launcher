@@ -15,7 +15,9 @@ compatible independent implementations.
 | Provider manifest parser and validator | Done, unit tested |
 | Compatibility checker | Done, unit tested |
 | Android app skeleton (welcome screen, Microsoft sign-in Coming Soon) | Debug build via CI, not released |
-| Version manager, downloads, installations | Not started |
+| Landscape UI and virtual mouse test pad | Done in the launcher, not connected to a game |
+| Version list (real Mojang metadata, parsed in Rust) | Browse only, install not started |
+| Downloads, installations | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
 | JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
 | Rust-based Java-compatible engines (e.g. Horizon) | Not verified |

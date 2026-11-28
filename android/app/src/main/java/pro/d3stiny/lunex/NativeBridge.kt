@@ -14,6 +14,17 @@ object NativeBridge {
     @JvmStatic
     external fun nativeStatusLabel(status: String): String
 
+    @JvmStatic
+    external fun nativeParseVersions(manifestJson: String, kind: String): String
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
+
+    /** Rust parses and filters the manifest; errors come back as {"error": ...}. */
+    fun parseVersions(manifestJson: String, kind: String): String =
+        if (loaded) {
+            nativeParseVersions(manifestJson, kind)
+        } else {
+            """{"error":"Native core is not loaded"}"""
+        }
 }

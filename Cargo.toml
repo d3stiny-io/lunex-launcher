@@ -4,6 +4,7 @@ members = [
     "crates/engine-provider-api",
     "crates/manifest-parser",
     "crates/compatibility-checker",
+    "crates/version-manager",
     "crates/lunex-jni",
 ]
 
