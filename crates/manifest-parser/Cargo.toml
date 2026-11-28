@@ -1,0 +1,12 @@
+[package]
+name = "manifest-parser"
+description = "Parsing and validation of Lunex provider manifests"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+engine-provider-api = { path = "../engine-provider-api" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

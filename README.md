@@ -1,1 +1,39 @@
-# lunex-launcher
+# Lunex Launcher
+
+An open-source, Rust-powered Android launcher for Minecraft Java Edition and
+compatible independent implementations.
+
+> **Status: pre-alpha foundation.** There is no installable APK yet and no
+> playable game. Nothing here should be read as a working launcher.
+
+## What exists today
+
+| Component | State |
+| --- | --- |
+| Cargo workspace | Done |
+| Engine provider API (compatibility labels, provider trait) | Done, unit tested |
+| Provider manifest parser and validator | Done, unit tested |
+| Compatibility checker | Done, unit tested |
+| Android app (Kotlin / Compose) | Not started |
+| Version manager, downloads, installations | Not started |
+| Minecraft Java launching on Android | Not started, unverified |
+| Rust-based Java-compatible engines (e.g. Horizon) | Not verified |
+| Microsoft sign-in | **Coming Soon** (no fake login) |
+
+## Engine categories
+
+1. Original Minecraft Java Edition (primary target)
+2. Rust-based Java-compatible implementations (experimental)
+3. Community Rust implementations (extensible, manifest based)
+
+Bedrock is out of scope for v1.0.0.
+
+## Build and test
+
+    cargo test --workspace
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Licensing](docs/LICENSING.md)
+- [Contributing](CONTRIBUTING.md) / [Security](SECURITY.md) / [Changelog](CHANGELOG.md)
