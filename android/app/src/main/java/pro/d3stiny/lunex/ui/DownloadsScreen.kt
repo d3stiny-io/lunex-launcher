@@ -82,7 +82,7 @@ private fun TaskCard(task: DownloadTask) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = task.phase.label,
+                    text = task.stage.ifEmpty { task.phase.label },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )

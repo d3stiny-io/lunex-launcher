@@ -361,6 +361,7 @@ version = "0.1.0"
 dependencies = [
  "download-engine",
  "engine-provider-api",
+ "game-resolver",
  "integrity-verifier",
  "jni",
  "launch-engine",

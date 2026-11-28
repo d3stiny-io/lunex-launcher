@@ -36,6 +36,7 @@ data class DownloadTask(
     val total: Long = 0,
     val bytesPerSec: Long = 0,
     val message: String? = null,
+    val stage: String = "",
 ) {
     val id: String get() = item.id
 }
@@ -59,11 +60,11 @@ object DownloadManager {
         root = File(filesDir, "versions")
     }
 
-    fun isDownloaded(id: String): Boolean = File(File(root, id), "client.jar").isFile
+    fun isDownloaded(id: String): Boolean = File(File(root, id), "ready").isFile
 
     fun downloadedVersions(): List<String> =
         root.listFiles()
-            ?.filter { File(it, "client.jar").isFile }
+            ?.filter { File(it, "ready").isFile }
             ?.map { it.name }
             ?.sortedDescending()
             ?: emptyList()
@@ -121,7 +122,20 @@ object DownloadManager {
         val jar = File(dir, "client.jar")
         if (jar.exists()) jar.delete()
         if (!part.renameTo(jar)) error("Could not finalize the downloaded file")
-        setTask(item.id) { it.copy(phase = Phase.Done, bytes = it.total, message = null) }
+        val gameRoot = root.parentFile ?: root
+        GameFiles.download(jsonFile, gameRoot) { stage, bytes, total, speed ->
+            setTask(item.id) {
+                it.copy(
+                    phase = Phase.Downloading,
+                    stage = stage,
+                    bytes = bytes,
+                    total = total,
+                    bytesPerSec = speed,
+                )
+            }
+        }
+        File(dir, "ready").writeText("ok")
+        setTask(item.id) { it.copy(phase = Phase.Done, stage = "", bytes = it.total, message = null) }
     }
 
     private data class ClientInfo(val url: String, val sha1: String, val size: Long)

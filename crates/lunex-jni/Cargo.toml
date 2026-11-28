@@ -15,6 +15,7 @@ engine-provider-api = { path = "../engine-provider-api" }
 version-manager = { path = "../version-manager" }
 integrity-verifier = { path = "../integrity-verifier" }
 download-engine = { path = "../download-engine" }
+game-resolver = { path = "../game-resolver" }
 launch-engine = { path = "../launch-engine" }
 jni = "0.21"
 serde_json.workspace = true

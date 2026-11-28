@@ -218,6 +218,49 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeDownloadForget(
     download_engine::jobs::forget(id as u64);
 }
 
+pub fn resolve_version_json(version_json: &str) -> String {
+    let platform = game_resolver::Platform::android_arm64();
+    match game_resolver::resolve_version(version_json, &platform) {
+        Ok(resolved) => serde_json::to_string(&resolved)
+            .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string()),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
+pub fn asset_index_json(index_json: &str) -> String {
+    match game_resolver::parse_asset_index(index_json) {
+        Ok(assets) => serde_json::to_string(&assets)
+            .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string()),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeResolveVersion(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+) -> jstring {
+    let out = match env.get_string(&version) {
+        Ok(json) => resolve_version_json(&String::from(json)),
+        Err(_) => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeParseAssetIndex(
+    mut env: JNIEnv,
+    _class: JClass,
+    index: JString,
+) -> jstring {
+    let out = match env.get_string(&index) {
+        Ok(json) => asset_index_json(&String::from(json)),
+        Err(_) => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,5 +298,52 @@ mod tests {
     #[test]
     fn launch_check_is_wired_to_the_launch_engine() {
         assert!(launch_engine::check_json("{}").contains("error"));
+    }
+}
+
+#[cfg(test)]
+mod resolver_tests {
+    use super::*;
+
+    const HASH: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    #[test]
+    fn resolve_reports_bad_json_as_json() {
+        assert!(resolve_version_json("not json").contains("error"));
+    }
+
+    #[test]
+    fn resolve_lists_libraries_and_the_asset_index() {
+        let json = serde_json::json!({
+            "assetIndex": {
+                "id": "12",
+                "sha1": HASH,
+                "size": 1,
+                "url": "https://piston-meta.mojang.com/a.json"
+            },
+            "libraries": []
+        })
+        .to_string();
+        let out = resolve_version_json(&json);
+        assert!(out.contains("\"libraries\":[]"), "{out}");
+        assert!(out.contains("\"asset_index\""), "{out}");
+    }
+
+    #[test]
+    fn asset_index_reports_bad_json_as_json() {
+        assert!(asset_index_json("not json").contains("error"));
+    }
+
+    #[test]
+    fn asset_index_lists_hash_downloads() {
+        let json = serde_json::json!({
+            "objects": { "a.png": { "hash": HASH, "size": 3 } }
+        })
+        .to_string();
+        let out = asset_index_json(&json);
+        assert!(
+            out.contains("https://resources.download.minecraft.net/bb/"),
+            "{out}"
+        );
     }
 }

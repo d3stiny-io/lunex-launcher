@@ -46,6 +46,18 @@ object NativeBridge {
     @JvmStatic
     external fun nativeDownloadForget(id: Long)
 
+    @JvmStatic
+    external fun nativeResolveVersion(versionJson: String): String
+
+    @JvmStatic
+    external fun nativeParseAssetIndex(indexJson: String): String
+
+    fun resolveVersion(versionJson: String): String =
+        if (loaded) nativeResolveVersion(versionJson) else NOT_LOADED
+
+    fun parseAssetIndex(indexJson: String): String =
+        if (loaded) nativeParseAssetIndex(indexJson) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

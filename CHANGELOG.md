@@ -13,3 +13,4 @@
 - Home launch bar with version selector, account manager UI, RUST origin tag, Rust `launch-engine` readiness checks. License set to LGPL-3.0-or-later.
 - Rust `download-engine` (HTTPS, streaming, SHA-1, progress, cancel); Kotlin now only polls it.
 - Libraries and assets resolver (`game-resolver`): platform rules, native classifiers, trusted URLs, safe paths, asset index.
+- Version downloads now fetch libraries and assets (shared across versions) using `game-resolver`.
