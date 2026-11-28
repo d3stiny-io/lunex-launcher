@@ -1,8 +1,9 @@
 # Licensing
 
-Lunex is licensed under LGPL-3.0-or-later. See `LICENSE`.
+Lunex is licensed under **LGPL-3.0-or-later** (decision recorded 2026-11-29).
+`LICENSE` holds the LGPL text and `COPYING` the GPL text it builds on.
 
-## Audit so far
+## Third-party audit
 
 | Upstream | License | Used in Lunex today? |
 | --- | --- | --- |
@@ -15,13 +16,8 @@ Lunex is licensed under LGPL-3.0-or-later. See `LICENSE`.
 | Horizon | LGPL-3.0-or-later (some MIT legacy) | No |
 
 Rows marked "per listing" come from an aggregator page and must be checked
-against each upstream repository before anything is bundled.
-
-## Decision
-
-LGPL-3.0-or-later was chosen. It is compatible with reusing Pojav-derived code
-and with Horizon's license. Each third-party file must still be checked against
-its own license before it is added.
+against each upstream repository before anything is bundled. Anything added
+later keeps its own license and notices.
 
 Minecraft game files are never redistributed. Bedrock and Cinnabar are not
 bundled.

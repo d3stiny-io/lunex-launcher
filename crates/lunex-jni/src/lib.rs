@@ -151,6 +151,19 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeParseClientDown
     to_jstring(&env, &out)
 }
 
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeCheckLaunch(
+    mut env: JNIEnv,
+    _class: JClass,
+    requirements: JString,
+) -> jstring {
+    let out = match env.get_string(&requirements) {
+        Ok(json) => launch_engine::check_json(&String::from(json)),
+        Err(_) => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +197,9 @@ mod tests {
     #[test]
     fn client_download_json_reports_missing_client() {
         assert!(client_download_json("{}", "x").contains("no client download"));
+    }
+    #[test]
+    fn launch_check_is_wired_to_the_launch_engine() {
+        assert!(launch_engine::check_json("{}").contains("error"));
     }
 }

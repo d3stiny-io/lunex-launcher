@@ -1,0 +1,12 @@
+[package]
+name = "launch-engine"
+description = "Decides whether a selected engine can genuinely be launched"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+engine-provider-api = { path = "../engine-provider-api" }
+serde.workspace = true
+serde_json.workspace = true

@@ -25,6 +25,24 @@ object NativeBridge {
     @JvmStatic
     external fun nativeParseClientDownload(detailsJson: String, id: String): String
 
+    @JvmStatic
+    external fun nativeCheckLaunch(requirementsJson: String): String
+
+    fun checkLaunch(requirementsJson: String): String =
+        if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
+
+    fun statusLabel(status: String): String =
+        if (loaded) nativeStatusLabel(status) else status
+
+    @JvmStatic
+    external fun nativeCheckLaunch(requirementsJson: String): String
+
+    fun checkLaunch(requirementsJson: String): String =
+        if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
+
+    fun statusLabel(status: String): String =
+        if (loaded) nativeStatusLabel(status) else status
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

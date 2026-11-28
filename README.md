@@ -18,6 +18,7 @@ compatible independent implementations.
 | Landscape UI and virtual mouse test pad | Done in the launcher, not connected to a game |
 | Version list (real Mojang metadata, parsed in Rust) | Browse only, install not started |
 | Client JAR download, SHA-1 verification (Rust), queue, cancel, retry | Implemented, not yet tested on a device |
+| Home launch bar, account manager UI, launch-readiness checks (Rust) | Implemented; launching stays blocked until runtime, graphics and sign-in exist |
 | Installation manager | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
 | JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
@@ -47,3 +48,7 @@ Bedrock is out of scope for v1.0.0.
 LGPL-3.0-or-later. See [LICENSE](LICENSE) and [docs/LICENSING.md](docs/LICENSING.md).
 
 Copyright (C) 2026 d3stiny-io
+
+## License
+
+LGPL-3.0-or-later. See `LICENSE` and `COPYING`.

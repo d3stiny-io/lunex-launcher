@@ -10,7 +10,9 @@ import pro.d3stiny.lunex.ui.LunexTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppPaths.init(filesDir)
         DownloadManager.init(filesDir)
+        SelectionStore.init(this)
         enableEdgeToEdge()
         setContent {
             LunexTheme {

@@ -7,3 +7,4 @@
    unless it has been tested on a real device.
 4. Only add dependencies or upstream code whose licenses are compatible
    with this project (see `docs/LICENSING.md`).
+5. By contributing you agree that your work is licensed under LGPL-3.0-or-later.

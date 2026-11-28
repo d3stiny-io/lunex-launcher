@@ -62,7 +62,7 @@ fun LunexApp() {
                     .fillMaxHeight(),
             ) {
                 when (tab) {
-                    Tab.Home -> WelcomeScreen()
+                    Tab.Home -> HomeScreen()
                     Tab.Versions -> VersionsScreen()
                     Tab.Downloads -> DownloadsScreen()
                     Tab.Controls -> ControlsTestScreen()

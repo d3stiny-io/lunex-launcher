@@ -10,3 +10,4 @@
 - Landscape-only UI with navigation rail, virtual mouse test pad, and Mojang version list parsed in Rust (`version-manager`).
 - Download manager with SHA-1 verification (`integrity-verifier`), client download parsing, Downloads tab.
 - Project license set to LGPL-3.0-or-later (`LICENSE`).
+- Home launch bar with version selector, account manager UI, RUST origin tag, Rust `launch-engine` readiness checks. License set to LGPL-3.0-or-later.

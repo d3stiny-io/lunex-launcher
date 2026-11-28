@@ -153,6 +153,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "launch-engine"
+version = "0.1.0"
+dependencies = [
+ "engine-provider-api",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -171,6 +180,7 @@ dependencies = [
  "engine-provider-api",
  "integrity-verifier",
  "jni",
+ "launch-engine",
  "serde_json",
  "version-manager",
 ]
