@@ -45,3 +45,5 @@ Bedrock is out of scope for v1.0.0.
 ## License
 
 LGPL-3.0-or-later. See [LICENSE](LICENSE) and [docs/LICENSING.md](docs/LICENSING.md).
+
+Copyright (C) 2026 d3stiny-io
