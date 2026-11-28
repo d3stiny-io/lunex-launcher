@@ -6,3 +6,4 @@
   `compatibility-checker`.
 - Rust CI workflow.
 - Android skeleton: Gradle, Compose welcome screen, adaptive icon, Android debug-build workflow.
+- JNI bridge crate (`lunex-jni`), Kotlin `NativeBridge`, arm64 native build in CI.

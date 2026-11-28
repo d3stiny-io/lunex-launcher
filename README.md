@@ -17,6 +17,7 @@ compatible independent implementations.
 | Android app skeleton (welcome screen, Microsoft sign-in Coming Soon) | Debug build via CI, not released |
 | Version manager, downloads, installations | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
+| JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
 | Rust-based Java-compatible engines (e.g. Horizon) | Not verified |
 | Microsoft sign-in | **Coming Soon** (no fake login) |
 

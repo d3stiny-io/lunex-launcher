@@ -1,0 +1,15 @@
+[package]
+name = "lunex-jni"
+description = "JNI bridge between the Kotlin app and the Rust launcher core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lunex_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+engine-provider-api = { path = "../engine-provider-api" }
+jni = "0.21"
+serde_json.workspace = true

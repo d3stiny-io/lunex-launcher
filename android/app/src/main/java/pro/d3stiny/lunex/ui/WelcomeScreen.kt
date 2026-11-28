@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import pro.d3stiny.lunex.NativeBridge
 
 @Composable
 fun WelcomeScreen() {
@@ -88,6 +89,11 @@ fun WelcomeScreen() {
                 text = "COMING SOON",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = remember { NativeBridge.nativeInfo() },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = "Status: not signed in",
