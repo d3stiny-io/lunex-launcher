@@ -20,9 +20,25 @@ android {
         }
     }
 
+    val releaseKeystore: String? = System.getenv("LUNEX_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("LUNEX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LUNEX_KEY_ALIAS")
+                keyPassword = System.getenv("LUNEX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -52,3 +52,10 @@ Copyright (C) 2026 d3stiny-io
 ## License
 
 LGPL-3.0-or-later. See `LICENSE` and `COPYING`.
+
+## Download
+
+- Stable and pre-releases: https://github.com/d3stiny-io/lunex-launcher/releases
+- Latest development build (debug-signed): https://github.com/d3stiny-io/lunex-launcher/releases/tag/dev-latest
+
+Android 8.0+ on an ARM64 device. Releases ship a plain .apk with a .sha256 file.

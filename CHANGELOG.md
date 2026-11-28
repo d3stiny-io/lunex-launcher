@@ -12,3 +12,4 @@
 - Project license set to LGPL-3.0-or-later (`LICENSE`).
 - Home launch bar with version selector, account manager UI, RUST origin tag, Rust `launch-engine` readiness checks. License set to LGPL-3.0-or-later.
 - Rust `download-engine` (HTTPS, streaming, SHA-1, progress, cancel); Kotlin now only polls it.
+- Dev builds publish a plain .apk to a rolling pre-release; tagged releases build a signed APK.
