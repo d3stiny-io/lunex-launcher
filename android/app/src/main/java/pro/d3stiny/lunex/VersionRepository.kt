@@ -6,7 +6,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-data class VersionItem(val id: String, val type: String, val releaseTime: String)
+data class VersionItem(
+    val id: String,
+    val type: String,
+    val releaseTime: String,
+    val url: String,
+    val sha1: String?,
+)
 
 data class VersionList(
     val latestRelease: String,
@@ -51,6 +57,8 @@ object VersionRepository {
                     id = v.getString("id"),
                     type = v.getString("type"),
                     releaseTime = v.getString("release_time"),
+                    url = v.getString("url"),
+                    sha1 = if (v.isNull("sha1")) null else v.getString("sha1"),
                 )
             },
         )

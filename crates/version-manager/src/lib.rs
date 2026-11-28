@@ -12,6 +12,10 @@ pub enum VersionError {
     Json(#[from] serde_json::Error),
     #[error("version `{id}` has an untrusted URL")]
     UntrustedUrl { id: String },
+    #[error("version `{id}` has no client download")]
+    NoClientDownload { id: String },
+    #[error("version `{id}` has an invalid checksum")]
+    InvalidChecksum { id: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +98,44 @@ pub fn parse_manifest(json: &str) -> Result<VersionManifest, VersionError> {
     Ok(manifest)
 }
 
+/// Client JAR download info from a per-version JSON document.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ClientDownload {
+    pub url: String,
+    pub sha1: String,
+    pub size: u64,
+}
+
+#[derive(Deserialize)]
+struct RawDetails {
+    downloads: Option<RawDownloads>,
+}
+
+#[derive(Deserialize)]
+struct RawDownloads {
+    client: Option<ClientDownload>,
+}
+
+fn is_sha1_hex(s: &str) -> bool {
+    s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Extract and validate the client JAR download from version details JSON.
+pub fn parse_client_download(json: &str, id: &str) -> Result<ClientDownload, VersionError> {
+    let details: RawDetails = serde_json::from_str(json)?;
+    let client = details
+        .downloads
+        .and_then(|d| d.client)
+        .ok_or_else(|| VersionError::NoClientDownload { id: id.to_string() })?;
+    if !is_trusted_url(&client.url) {
+        return Err(VersionError::UntrustedUrl { id: id.to_string() });
+    }
+    if !is_sha1_hex(&client.sha1) {
+        return Err(VersionError::InvalidChecksum { id: id.to_string() });
+    }
+    Ok(client)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,5 +199,39 @@ mod tests {
             Some(VersionKind::Snapshot)
         );
         assert_eq!(VersionKind::from_name("nope"), None);
+    }
+    const DETAILS: &str = r#"{"downloads":{"client":{"sha1":"0123456789abcdef0123456789abcdef01234567","size":1234,"url":"https://piston-data.mojang.com/v1/objects/x/client.jar"}}}"#;
+
+    #[test]
+    fn parses_client_download() {
+        let c = parse_client_download(DETAILS, "1.21").unwrap();
+        assert_eq!(c.size, 1234);
+        assert!(c.url.ends_with("client.jar"));
+    }
+
+    #[test]
+    fn rejects_bad_client_checksum() {
+        let bad = DETAILS.replace("0123456789abcdef0123456789abcdef01234567", "zz");
+        assert!(matches!(
+            parse_client_download(&bad, "x"),
+            Err(VersionError::InvalidChecksum { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_untrusted_client_url() {
+        let bad = DETAILS.replace("piston-data.mojang.com", "evil.example.com");
+        assert!(matches!(
+            parse_client_download(&bad, "x"),
+            Err(VersionError::UntrustedUrl { .. })
+        ));
+    }
+
+    #[test]
+    fn missing_client_is_an_error() {
+        assert!(matches!(
+            parse_client_download("{}", "x"),
+            Err(VersionError::NoClientDownload { .. })
+        ));
     }
 }

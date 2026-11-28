@@ -8,3 +8,4 @@
 - Android skeleton: Gradle, Compose welcome screen, adaptive icon, Android debug-build workflow.
 - JNI bridge crate (`lunex-jni`), Kotlin `NativeBridge`, arm64 native build in CI.
 - Landscape-only UI with navigation rail, virtual mouse test pad, and Mojang version list parsed in Rust (`version-manager`).
+- Download manager with SHA-1 verification (`integrity-verifier`), client download parsing, Downloads tab.

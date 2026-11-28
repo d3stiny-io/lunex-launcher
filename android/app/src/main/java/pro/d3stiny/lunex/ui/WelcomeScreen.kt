@@ -70,7 +70,7 @@ fun WelcomeScreen() {
             EditionCard(
                 title = "Rust-based Java-compatible engines",
                 badge = "EXPERIMENTAL",
-                note = "Not verified on Android.",
+                note = "Horizon (LGPL-3.0) has no Android build: desktop only.",
             )
             EditionCard(
                 title = "Community Rust implementations",

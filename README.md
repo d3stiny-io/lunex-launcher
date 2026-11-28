@@ -17,10 +17,11 @@ compatible independent implementations.
 | Android app skeleton (welcome screen, Microsoft sign-in Coming Soon) | Debug build via CI, not released |
 | Landscape UI and virtual mouse test pad | Done in the launcher, not connected to a game |
 | Version list (real Mojang metadata, parsed in Rust) | Browse only, install not started |
-| Downloads, installations | Not started |
+| Client JAR download, SHA-1 verification (Rust), queue, cancel, retry | Implemented, not yet tested on a device |
+| Installation manager | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
 | JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
-| Rust-based Java-compatible engines (e.g. Horizon) | Not verified |
+| Horizon (Rust engine) | Researched: desktop only, no Android build |
 | Microsoft sign-in | **Coming Soon** (no fake login) |
 
 ## Engine categories

@@ -1,0 +1,10 @@
+[package]
+name = "integrity-verifier"
+description = "SHA-1 verification of downloaded files"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+sha1 = "0.10"
+thiserror.workspace = true

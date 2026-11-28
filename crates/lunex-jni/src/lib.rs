@@ -34,6 +34,8 @@ fn build_versions(manifest_json: &str, kind: &str) -> Result<serde_json::Value, 
                 "id": v.id,
                 "type": v.kind,
                 "release_time": v.release_time,
+                "url": v.url,
+                "sha1": v.sha1,
             })
         })
         .collect();
@@ -50,6 +52,30 @@ pub fn versions_json(manifest_json: &str, kind: &str) -> String {
     match build_versions(manifest_json, kind) {
         Ok(value) => value.to_string(),
         Err(message) => serde_json::json!({ "error": message }).to_string(),
+    }
+}
+
+const INVALID_ARGS: &str = r#"{"error":"invalid arguments"}"#;
+
+fn read_two(env: &mut JNIEnv, a: &JString, b: &JString) -> Option<(String, String)> {
+    let first: String = env.get_string(a).ok()?.into();
+    let second: String = env.get_string(b).ok()?.into();
+    Some((first, second))
+}
+
+/// Verify a file's SHA-1; returns {"ok":true} or {"error":"..."}.
+pub fn verify_json(path: &str, expected: &str) -> String {
+    match integrity_verifier::verify_sha1_file(std::path::Path::new(path), expected) {
+        Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
+/// Extract the client JAR download from version details JSON.
+pub fn client_download_json(details_json: &str, id: &str) -> String {
+    match version_manager::parse_client_download(details_json, id) {
+        Ok(c) => serde_json::json!({ "url": c.url, "sha1": c.sha1, "size": c.size }).to_string(),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
     }
 }
 
@@ -97,6 +123,34 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeParseVersions(
     to_jstring(&env, &out)
 }
 
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeVerifySha1(
+    mut env: JNIEnv,
+    _class: JClass,
+    path: JString,
+    expected: JString,
+) -> jstring {
+    let out = match read_two(&mut env, &path, &expected) {
+        Some((p, e)) => verify_json(&p, &e),
+        None => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeParseClientDownload(
+    mut env: JNIEnv,
+    _class: JClass,
+    details: JString,
+    id: JString,
+) -> jstring {
+    let out = match read_two(&mut env, &details, &id) {
+        Some((d, i)) => client_download_json(&d, &i),
+        None => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +175,14 @@ mod tests {
         let manifest = r#"{"latest":{"release":"1","snapshot":"1"},"versions":[]}"#;
         assert!(versions_json(manifest, "bogus").contains("unknown version type"));
         assert!(versions_json(manifest, "all").contains("\"versions\":[]"));
+    }
+    #[test]
+    fn verify_json_reports_missing_file() {
+        assert!(verify_json("/definitely/not/here", "00").contains("error"));
+    }
+
+    #[test]
+    fn client_download_json_reports_missing_client() {
+        assert!(client_download_json("{}", "x").contains("no client download"));
     }
 }

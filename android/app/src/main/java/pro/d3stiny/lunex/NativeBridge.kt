@@ -8,6 +8,8 @@ object NativeBridge {
         false
     }
 
+    private const val NOT_LOADED = """{"error":"Native core is not loaded"}"""
+
     @JvmStatic
     external fun nativeVersion(): String
 
@@ -17,14 +19,22 @@ object NativeBridge {
     @JvmStatic
     external fun nativeParseVersions(manifestJson: String, kind: String): String
 
+    @JvmStatic
+    external fun nativeVerifySha1(path: String, expected: String): String
+
+    @JvmStatic
+    external fun nativeParseClientDownload(detailsJson: String, id: String): String
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 
-    /** Rust parses and filters the manifest; errors come back as {"error": ...}. */
+    /** All of these return JSON; failures come back as {"error": ...}. */
     fun parseVersions(manifestJson: String, kind: String): String =
-        if (loaded) {
-            nativeParseVersions(manifestJson, kind)
-        } else {
-            """{"error":"Native core is not loaded"}"""
-        }
+        if (loaded) nativeParseVersions(manifestJson, kind) else NOT_LOADED
+
+    fun verifySha1(path: String, expected: String): String =
+        if (loaded) nativeVerifySha1(path, expected) else NOT_LOADED
+
+    fun parseClientDownload(detailsJson: String, id: String): String =
+        if (loaded) nativeParseClientDownload(detailsJson, id) else NOT_LOADED
 }

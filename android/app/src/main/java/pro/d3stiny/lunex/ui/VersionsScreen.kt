@@ -15,16 +15,23 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import pro.d3stiny.lunex.DownloadManager
+import pro.d3stiny.lunex.DownloadTask
 import pro.d3stiny.lunex.NativeBridge
+import pro.d3stiny.lunex.Phase
+import pro.d3stiny.lunex.VersionItem
 import pro.d3stiny.lunex.VersionList
 import pro.d3stiny.lunex.VersionRepository
 
@@ -42,6 +49,7 @@ fun VersionsScreen() {
     var loading by remember { mutableStateOf(true) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var kind by remember { mutableStateOf("release") }
+    val tasks by DownloadManager.tasks.collectAsState()
 
     LaunchedEffect(reloadKey) {
         loading = true
@@ -68,7 +76,7 @@ fun VersionsScreen() {
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            text = "Official metadata from Mojang. Installing is not available yet.",
+            text = "Official metadata from Mojang. Downloads fetch and verify the client JAR only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -103,6 +111,8 @@ fun VersionsScreen() {
                     )
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(list.versions, key = { it.id }) { v ->
+                            val task = tasks.firstOrNull { it.id == v.id }
+                            val downloaded = remember(tasks, v.id) { DownloadManager.isDownloaded(v.id) }
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(
@@ -112,21 +122,53 @@ fun VersionsScreen() {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(v.id, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(
-                                        text = v.releaseTime.take(10),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
+                                    Column {
+                                        Text(v.id, color = MaterialTheme.colorScheme.onSurface)
+                                        Text(
+                                            text = v.releaseTime.take(10),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                    VersionAction(v, task, downloaded)
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun VersionAction(item: VersionItem, task: DownloadTask?, downloaded: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when {
+            task != null && task.phase.active -> {
+                Text(
+                    text = task.phase.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { DownloadManager.cancel(item.id) }) { Text("Cancel") }
+            }
+            downloaded -> {
+                Text(
+                    text = "Downloaded",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = { DownloadManager.remove(item.id) }) { Text("Remove") }
+            }
+            task?.phase == Phase.Failed ->
+                TextButton(onClick = { DownloadManager.enqueue(item) }) { Text("Retry") }
+            else ->
+                TextButton(onClick = { DownloadManager.enqueue(item) }) { Text("Download") }
         }
     }
 }
