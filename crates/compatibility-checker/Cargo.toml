@@ -3,6 +3,7 @@ name = "compatibility-checker"
 description = "Decides whether a provider can run on a given device"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

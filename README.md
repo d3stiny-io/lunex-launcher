@@ -41,3 +41,7 @@ Bedrock is out of scope for v1.0.0.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Licensing](docs/LICENSING.md)
 - [Contributing](CONTRIBUTING.md) / [Security](SECURITY.md) / [Changelog](CHANGELOG.md)
+
+## License
+
+LGPL-3.0-or-later. See [LICENSE](LICENSE) and [docs/LICENSING.md](docs/LICENSING.md).

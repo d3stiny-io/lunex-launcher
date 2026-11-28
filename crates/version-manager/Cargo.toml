@@ -3,6 +3,7 @@ name = "version-manager"
 description = "Parsing and filtering of Mojang's version manifest"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

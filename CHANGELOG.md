@@ -9,3 +9,4 @@
 - JNI bridge crate (`lunex-jni`), Kotlin `NativeBridge`, arm64 native build in CI.
 - Landscape-only UI with navigation rail, virtual mouse test pad, and Mojang version list parsed in Rust (`version-manager`).
 - Download manager with SHA-1 verification (`integrity-verifier`), client download parsing, Downloads tab.
+- Project license set to LGPL-3.0-or-later (`LICENSE`).

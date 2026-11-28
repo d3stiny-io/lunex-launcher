@@ -3,6 +3,7 @@ name = "integrity-verifier"
 description = "SHA-1 verification of downloaded files"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

@@ -3,6 +3,7 @@ name = "manifest-parser"
 description = "Parsing and validation of Lunex provider manifests"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]
