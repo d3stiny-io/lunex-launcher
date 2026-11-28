@@ -6,6 +6,7 @@ members = [
     "crates/compatibility-checker",
     "crates/version-manager",
     "crates/integrity-verifier",
+    "crates/game-resolver",
     "crates/download-engine",
     "crates/launch-engine",
     "crates/lunex-jni",

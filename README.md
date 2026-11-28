@@ -19,6 +19,7 @@ compatible independent implementations.
 | Version list (real Mojang metadata, parsed in Rust) | Browse only, install not started |
 | Client JAR download, SHA-1 verification (Rust), queue, cancel, retry | Implemented, not yet tested on a device |
 | Home launch bar, account manager UI, launch-readiness checks (Rust) | Implemented; launching stays blocked until runtime, graphics and sign-in exist |
+| Libraries and assets resolver (Rust: rules, natives, asset index) | Implemented and tested, not yet wired to the app |
 | Installation manager | Not started |
 | Minecraft Java launching on Android | Not started, unverified |
 | JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
@@ -52,10 +53,3 @@ Copyright (C) 2026 d3stiny-io
 ## License
 
 LGPL-3.0-or-later. See `LICENSE` and `COPYING`.
-
-## Download
-
-- Stable and pre-releases: https://github.com/d3stiny-io/lunex-launcher/releases
-- Latest development build (debug-signed): https://github.com/d3stiny-io/lunex-launcher/releases/tag/dev-latest
-
-Android 8.0+ on an ARM64 device. Releases ship a plain .apk with a .sha256 file.
