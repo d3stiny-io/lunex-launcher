@@ -28,23 +28,11 @@ object NativeBridge {
     @JvmStatic
     external fun nativeCheckLaunch(requirementsJson: String): String
 
-    fun checkLaunch(requirementsJson: String): String =
-        if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
-
-    fun statusLabel(status: String): String =
-        if (loaded) nativeStatusLabel(status) else status
-
-    @JvmStatic
-    external fun nativeCheckLaunch(requirementsJson: String): String
-
-    fun checkLaunch(requirementsJson: String): String =
-        if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
-
-    fun statusLabel(status: String): String =
-        if (loaded) nativeStatusLabel(status) else status
-
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
+
+    fun statusLabel(status: String): String =
+        if (loaded) nativeStatusLabel(status) else status
 
     /** All of these return JSON; failures come back as {"error": ...}. */
     fun parseVersions(manifestJson: String, kind: String): String =
@@ -55,4 +43,7 @@ object NativeBridge {
 
     fun parseClientDownload(detailsJson: String, id: String): String =
         if (loaded) nativeParseClientDownload(detailsJson, id) else NOT_LOADED
+
+    fun checkLaunch(requirementsJson: String): String =
+        if (loaded) nativeCheckLaunch(requirementsJson) else NOT_LOADED
 }

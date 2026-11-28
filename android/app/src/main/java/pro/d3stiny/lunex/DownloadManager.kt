@@ -68,13 +68,6 @@ object DownloadManager {
             ?.sortedDescending()
             ?: emptyList()
 
-    fun downloadedVersions(): List<String> =
-        root.listFiles()
-            ?.filter { File(it, "client.jar").isFile }
-            ?.map { it.name }
-            ?.sortedDescending()
-            ?: emptyList()
-
     fun enqueue(item: VersionItem) {
         if (jobs[item.id]?.isActive == true) return
         _tasks.update { list -> list.filter { it.id != item.id } + DownloadTask(item) }
