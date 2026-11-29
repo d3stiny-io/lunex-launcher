@@ -25,6 +25,13 @@ jobs:
           sudo apt-get update
           sudo apt-get -y install autoconf python3 python-is-python3 unzip zip systemtap-sdt-dev gcc-multilib g++-multilib libxtst-dev libasound2-dev libelf-dev libfontconfig1-dev libx11-dev
 
+      - name: Disable the GCC 4.x check (NDK r10e uses GCC 4.9)
+        working-directory: jdk-build
+        run: |
+          cat >> clonejdk.sh <<'PATCH'
+          sed -i 's/COMPILER_VERSION_NUMBER_MAJOR -lt 5;/COMPILER_VERSION_NUMBER_MAJOR -lt 0;/' openjdk/common/autoconf/generated-configure.sh openjdk/common/autoconf/toolchain.m4
+          PATCH
+
       - name: Build the ARM64 runtime with the project's CI script
         working-directory: jdk-build
         run: bash ci_build_arch_aarch64.sh
