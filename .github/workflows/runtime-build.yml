@@ -25,12 +25,28 @@ jobs:
           sudo apt-get update
           sudo apt-get -y install autoconf python3 python-is-python3 unzip zip systemtap-sdt-dev gcc-multilib g++-multilib libxtst-dev libasound2-dev libelf-dev libfontconfig1-dev libx11-dev
 
-      - name: Disable the GCC 4.x check (NDK r10e uses GCC 4.9)
+      # The newest jdk8u refuses GCC 4.x on ARM64 (JDK-8360869, added 2026-01-27),
+      # and the NDK r10e toolchain used here is GCC 4.9. Pin to the commit just
+      # before that change.
+      - name: Pin the JDK 8 source to a commit before the GCC check
         working-directory: jdk-build
         run: |
-          cat >> clonejdk.sh <<'PATCH'
-          sed -i 's/COMPILER_VERSION_NUMBER_MAJOR -lt 5;/COMPILER_VERSION_NUMBER_MAJOR -lt 0;/' openjdk/common/autoconf/generated-configure.sh openjdk/common/autoconf/toolchain.m4
-          PATCH
+          cat > clonejdk.sh <<'SCRIPT'
+          #!/bin/bash
+          set -e
+          git init -q openjdk
+          cd openjdk
+          git remote add origin https://github.com/openjdk/jdk8u
+          git fetch -q --depth 1 origin 056cb52b36a6508d22baed7be0e1afb8c0aee09d
+          git checkout -q FETCH_HEAD
+          cd ..
+          if grep -rq "broken aarch64 gcc" openjdk/common/autoconf/toolchain.m4; then
+            echo "The GCC 4.x check is still in the source. Stopping early."
+            exit 1
+          fi
+          echo "JDK source pinned: $(git -C openjdk rev-parse HEAD)"
+          SCRIPT
+          chmod +x clonejdk.sh
 
       - name: Build the ARM64 runtime with the project's CI script
         working-directory: jdk-build
