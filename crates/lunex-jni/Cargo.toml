@@ -22,5 +22,6 @@ launch-engine = { path = "../launch-engine" }
 runtime-check = { path = "../runtime-check" }
 runtime-importer = { path = "../runtime-importer" }
 instances = { path = "../instances" }
+jvm-host = { path = "../jvm-host" }
 jni = "0.21"
 serde_json.workspace = true

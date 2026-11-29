@@ -15,7 +15,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-data class JavaRuntime(val dir: String, val version: String, val major: Int)
+data class JavaRuntime(
+    val dir: String,
+    val version: String,
+    val major: Int,
+    val jvmLib: String = "",
+)
 
 data class RuntimeCheck(
     val installed: List<JavaRuntime>,
@@ -68,7 +73,12 @@ object RuntimeManager {
     }
 
     private fun parse(o: JSONObject) =
-        JavaRuntime(o.getString("dir"), o.getString("version"), o.getInt("major"))
+        JavaRuntime(
+            o.getString("dir"),
+            o.getString("version"),
+            o.getInt("major"),
+            o.optString("jvm_lib"),
+        )
 
     private fun refresh() {
         val found = check(0)

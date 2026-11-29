@@ -449,6 +449,7 @@ dependencies = [
  "instances",
  "integrity-verifier",
  "jni",
+ "jvm-host",
  "launch-command",
  "launch-engine",
  "local-account",

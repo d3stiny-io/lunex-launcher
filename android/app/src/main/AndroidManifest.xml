@@ -19,6 +19,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Runs the Java test in its own process so a JVM crash cannot close the app. -->
+        <service
+            android:name=".JvmTestService"
+            android:exported="false"
+            android:process=":jvm" />
     </application>
 
 </manifest>

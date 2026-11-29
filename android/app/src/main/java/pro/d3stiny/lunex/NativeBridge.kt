@@ -90,6 +90,16 @@ object NativeBridge {
     fun applyInstanceOp(store: String, op: String): String =
         if (loaded) nativeApplyInstanceOp(store, op) else NOT_LOADED
 
+    @JvmStatic
+    external fun nativeJavaVersion(libjvm: String, javaHome: String, logDir: String): String
+
+    /**
+     * Starts a JVM and reads its version. A JVM crash kills the calling
+     * process, so only call this from the separate `:jvm` process.
+     */
+    fun javaVersion(libjvm: String, javaHome: String, logDir: String): String =
+        if (loaded) nativeJavaVersion(libjvm, javaHome, logDir) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

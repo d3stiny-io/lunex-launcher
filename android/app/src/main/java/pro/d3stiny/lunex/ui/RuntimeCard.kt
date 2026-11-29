@@ -19,12 +19,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import pro.d3stiny.lunex.JvmTester
 import pro.d3stiny.lunex.RuntimeManager
 
 @Composable
 fun RuntimeCard() {
     val state by RuntimeManager.state.collectAsState()
+    val test by JvmTester.state.collectAsState()
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) RuntimeManager.importArchive(uri)
     }
@@ -46,7 +50,7 @@ fun RuntimeCard() {
             )
             Text(
                 text = "Import an Android ARM64 Java runtime (.tar.xz, .tar.gz or .tar). " +
-                    "Lunex does not provide one, and cannot run Java yet. " +
+                    "Lunex does not provide one. Use Test Java to check that it starts. " +
                     "Only import files from a source you trust.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -63,8 +67,14 @@ fun RuntimeCard() {
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
+                        onClick = { JvmTester.run(context, runtime) },
+                        enabled = !state.importing && !test.running,
+                    ) {
+                        Text("Test Java")
+                    }
+                    TextButton(
                         onClick = { RuntimeManager.remove(runtime) },
-                        enabled = !state.importing,
+                        enabled = !state.importing && !test.running,
                     ) {
                         Text("Remove")
                     }
@@ -73,6 +83,23 @@ fun RuntimeCard() {
             state.problems.forEach {
                 Text(
                     text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (test.running) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            test.message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            test.error?.let {
+                Text(
+                    text = "Java test failed: $it",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

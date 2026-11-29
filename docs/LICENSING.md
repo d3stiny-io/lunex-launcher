@@ -19,6 +19,9 @@ Rows marked "per listing" come from an aggregator page and must be checked
 against each upstream repository before anything is bundled. Anything added
 later keeps its own license and notices.
 
+Rust crates used by the JVM host (license from each crate's metadata):
+`libloading` 0.8 is ISC, `jni-sys` 0.3 is MIT OR Apache-2.0.
+
 Minecraft game files are never redistributed. Bedrock and Cinnabar are not
 bundled.
 

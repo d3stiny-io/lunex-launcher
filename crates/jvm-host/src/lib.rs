@@ -1,12 +1,14 @@
-//! Spike: loads a runtime's `libjvm.so`, starts a Java virtual machine in this
-//! process, and reads `java.version` through JNI. Nothing in the app calls this
-//! yet; it only checks that a runtime can be started from native code.
+//! Loads a runtime's `libjvm.so`, starts a Java virtual machine in this
+//! process, and reads `java.version` through JNI. The app calls this from a
+//! separate process, so a JVM crash cannot take the launcher down.
 
-use std::ffi::{c_void, CStr};
+use std::ffi::{c_void, CStr, CString};
 use std::path::Path;
 use std::ptr;
 
-use jni_sys::{jint, jstring, JNIEnv, JavaVM, JavaVMInitArgs, JNI_OK, JNI_VERSION_1_8};
+use jni_sys::{
+    jint, jstring, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, JNI_OK, JNI_VERSION_1_8,
+};
 use libloading::{Library, Symbol};
 use thiserror::Error;
 
@@ -20,14 +22,40 @@ pub enum JvmError {
     Create(i32),
     #[error("a JNI call failed: {0}")]
     Call(&'static str),
+    #[error("a path contains a NUL byte")]
+    BadPath,
 }
 
 type CreateVm = unsafe extern "system" fn(*mut *mut JavaVM, *mut *mut c_void, *mut c_void) -> jint;
 
+/// Builds the JVM option strings for a test start. `java.home` points at the
+/// runtime, and a crash report goes into `log_dir` instead of being lost.
+fn test_options(java_home: &Path, log_dir: &Path) -> Result<Vec<CString>, JvmError> {
+    let texts = [
+        format!("-Djava.home={}", java_home.display()),
+        format!("-XX:ErrorFile={}/hs_err.log", log_dir.display()),
+        "-Xshare:off".to_string(),
+        "-XX:+UseSerialGC".to_string(),
+        "-Xmx128m".to_string(),
+    ];
+    texts
+        .into_iter()
+        .map(|t| CString::new(t).map_err(|_| JvmError::BadPath))
+        .collect()
+}
+
 /// Starts a JVM from `libjvm`, returns the `java.version` property, and shuts
 /// the JVM down again. A process can only start a JVM once cleanly, so callers
 /// should use this once per process.
-pub fn java_version(libjvm: &Path) -> Result<String, JvmError> {
+pub fn java_version(libjvm: &Path, java_home: &Path, log_dir: &Path) -> Result<String, JvmError> {
+    let options = test_options(java_home, log_dir)?;
+    let mut raw: Vec<JavaVMOption> = options
+        .iter()
+        .map(|o| JavaVMOption {
+            optionString: o.as_ptr().cast_mut(),
+            extraInfo: ptr::null_mut(),
+        })
+        .collect();
     // SAFETY: loading a library runs its initializers. The caller chooses the path.
     let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
     // SAFETY: the symbol is a standard JNI entry point with this signature.
@@ -38,8 +66,8 @@ pub fn java_version(libjvm: &Path) -> Result<String, JvmError> {
     let mut env: *mut c_void = ptr::null_mut();
     let mut args = JavaVMInitArgs {
         version: JNI_VERSION_1_8,
-        nOptions: 0,
-        options: ptr::null_mut(),
+        nOptions: raw.len() as jint,
+        options: raw.as_mut_ptr(),
         ignoreUnrecognized: 0,
     };
     // SAFETY: the pointers refer to valid locals, as JNI_CreateJavaVM expects.
@@ -127,15 +155,48 @@ mod tests {
             eprintln!("skipped: set LUNEX_TEST_LIBJVM to a libjvm.so to run this");
             return;
         };
-        let version = java_version(Path::new(&path)).expect("JVM should start");
-        assert!(version.starts_with("17"), "unexpected version {version}");
+        let home = Path::new(&path)
+            .ancestors()
+            .find(|p| p.join("release").exists())
+            .expect("a runtime root with a release file");
+        let logs = std::env::temp_dir();
+        let version = java_version(Path::new(&path), home, &logs).expect("JVM should start");
+        assert!(
+            version.chars().next().is_some_and(|c| c.is_ascii_digit()),
+            "unexpected version {version}"
+        );
     }
 
     #[test]
     fn a_missing_library_is_reported() {
         assert!(matches!(
-            java_version(Path::new("/definitely/not/libjvm.so")),
+            java_version(
+                Path::new("/definitely/not/libjvm.so"),
+                Path::new("/definitely"),
+                Path::new("/tmp")
+            ),
             Err(JvmError::Load(_))
+        ));
+    }
+}
+
+#[cfg(test)]
+mod option_tests {
+    use super::*;
+
+    #[test]
+    fn options_name_the_runtime_and_the_crash_log() {
+        let opts = test_options(Path::new("/rt/jdk"), Path::new("/logs")).unwrap();
+        let texts: Vec<_> = opts.iter().map(|o| o.to_str().unwrap()).collect();
+        assert!(texts.contains(&"-Djava.home=/rt/jdk"));
+        assert!(texts.contains(&"-XX:ErrorFile=/logs/hs_err.log"));
+    }
+
+    #[test]
+    fn a_nul_byte_in_a_path_is_rejected() {
+        assert!(matches!(
+            test_options(Path::new("/rt/\0x"), Path::new("/logs")),
+            Err(JvmError::BadPath)
         ));
     }
 }

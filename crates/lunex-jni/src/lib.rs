@@ -341,9 +341,48 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeApplyInstanceOp
     to_jstring(&env, &out)
 }
 
+/// Starts a JVM and reads its version. A JVM crash kills the calling process,
+/// so Kotlin must only call this from the separate `:jvm` process.
+pub fn java_version_json(libjvm: &str, java_home: &str, log_dir: &str) -> String {
+    use std::path::Path;
+    match jvm_host::java_version(Path::new(libjvm), Path::new(java_home), Path::new(log_dir)) {
+        Ok(version) => serde_json::json!({ "version": version }).to_string(),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeJavaVersion(
+    mut env: JNIEnv,
+    _class: JClass,
+    libjvm: JString,
+    java_home: JString,
+    log_dir: JString,
+) -> jstring {
+    let read = |env: &mut JNIEnv, s: &JString| -> Option<String> {
+        env.get_string(s).ok().map(Into::into)
+    };
+    let out = match (
+        read(&mut env, &libjvm),
+        read(&mut env, &java_home),
+        read(&mut env, &log_dir),
+    ) {
+        (Some(a), Some(b), Some(c)) => java_version_json(&a, &b, &c),
+        _ => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_jvm_library_comes_back_as_json_error() {
+        let out = java_version_json("/no/such/libjvm.so", "/no/such", "/tmp");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["error"].as_str().unwrap().contains("could not load"));
+    }
 
     #[test]
     fn only_positive_java_majors_are_required() {
