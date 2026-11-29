@@ -44,6 +44,10 @@ jobs:
             echo "The GCC 4.x check is still in the source. Stopping early."
             exit 1
           fi
+          # The Android patch's one C++ standard hunk does not apply to this commit,
+          # so set it directly (buildjdk.sh applies the rest of the patches).
+          sed -i 's/CXXSTD_CXXFLAG="-std=gnu++98"/CXXSTD_CXXFLAG="-std=gnu++11"/' openjdk/common/autoconf/flags.m4
+          grep -q 'CXXSTD_CXXFLAG="-std=gnu++11"' openjdk/common/autoconf/flags.m4 || { echo "C++ standard edit failed"; exit 1; }
           echo "JDK source pinned: $(git -C openjdk rev-parse HEAD)"
           SCRIPT
           chmod +x clonejdk.sh
