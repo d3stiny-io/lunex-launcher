@@ -27,6 +27,7 @@ compatible independent implementations.
 | Microsoft sign-in | **Coming Soon** (no fake login) |
 | Local (offline) accounts | Implemented, offline only |
 | Launch command builder (Rust) | Implemented and tested, not yet used by the app |
+| Runtime check (Rust: ARM64 validation, version policy) | Implemented and tested, not yet used by the app |
 
 ## Engine categories
 

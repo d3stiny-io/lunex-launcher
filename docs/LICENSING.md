@@ -21,3 +21,19 @@ later keeps its own license and notices.
 
 Minecraft game files are never redistributed. Bedrock and Cinnabar are not
 bundled.
+
+## Runtime and renderer candidates (researched 2026-11-29)
+
+Taken from the Amethyst README. Verify each entry against its upstream before bundling.
+
+| Component | License as listed | Used in Lunex today? |
+| --- | --- | --- |
+| Amethyst Android | LGPL-3.0 | No |
+| OpenJDK mobile ports | GPLv2 with Classpath Exception | No |
+| LWJGL3 | BSD-3-Clause | No |
+| GL4ES | MIT | No |
+| MobileGlues | LGPL-2.1 | No |
+| Mesa 3D | MIT | No |
+| OpenAL Soft | GPLv2 (check upstream terms) | No |
+| bhook | MIT | No |
+| ANGLE | "All Rights Reserved" (check upstream) | No |

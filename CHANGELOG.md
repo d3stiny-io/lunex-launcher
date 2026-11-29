@@ -16,3 +16,4 @@
 - Version downloads now fetch libraries and assets (shared across versions) using `game-resolver`.
 - Local (offline) accounts (`local-account`, vanilla offline UUIDs) with an account manager; Microsoft sign-in stays COMING SOON.
 - Launch command builder (`launch-command`): version arguments, rules, classpath, natives; exposed through JNI.
+- Runtime check (`runtime-check`): validates ARM64 Java runtimes and picks one for a version. Runtime research notes added.
