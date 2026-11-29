@@ -36,7 +36,7 @@ object LaunchReadiness {
             .put("assets_ready", File(files, "assets/.complete").isFile)
             .put("java_runtime_present", hasRuntime(files))
             .put("graphics_backend_present", File(files, "renderers").list()?.isNotEmpty() == true)
-            .put("account_signed_in", AccountManager.state.value.active?.authenticated == true)
+            .put("account_signed_in", AccountManager.state.value.active != null)
 
         val out = JSONObject(NativeBridge.checkLaunch(req.toString()))
         if (out.has("error")) {

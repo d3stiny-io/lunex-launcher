@@ -86,7 +86,7 @@ pub fn check(req: &Requirements) -> Vec<Blocker> {
     require(
         req.account_signed_in,
         "account",
-        "No signed-in Microsoft account. Sign-in is coming soon.",
+        "No account selected. Add a local account (Microsoft sign-in is coming soon).",
         &mut out,
     );
     out

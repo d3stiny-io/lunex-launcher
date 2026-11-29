@@ -7,6 +7,8 @@ members = [
     "crates/version-manager",
     "crates/integrity-verifier",
     "crates/game-resolver",
+    "crates/launch-command",
+    "crates/local-account",
     "crates/download-engine",
     "crates/launch-engine",
     "crates/lunex-jni",

@@ -261,6 +261,38 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeParseAssetIndex
     to_jstring(&env, &out)
 }
 
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeLocalAccount(
+    mut env: JNIEnv,
+    _class: JClass,
+    name: JString,
+) -> jstring {
+    let out = match env.get_string(&name) {
+        Ok(text) => local_account::create_json(&String::from(text)),
+        Err(_) => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeBuildLaunch(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+    context: JString,
+) -> jstring {
+    let version_json = match env.get_string(&version) {
+        Ok(text) => String::from(text),
+        Err(_) => return to_jstring(&env, INVALID_ARGS),
+    };
+    let context_json = match env.get_string(&context) {
+        Ok(text) => String::from(text),
+        Err(_) => return to_jstring(&env, INVALID_ARGS),
+    };
+    let out = launch_command::build_json(&version_json, &context_json);
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,5 +377,19 @@ mod resolver_tests {
             out.contains("https://resources.download.minecraft.net/bb/"),
             "{out}"
         );
+    }
+}
+
+#[cfg(test)]
+mod account_launch_tests {
+    #[test]
+    fn local_account_json_has_the_offline_uuid() {
+        let out = local_account::create_json("Steve");
+        assert!(out.contains("5627dd98e6be3c21b8a8e92344183641"), "{out}");
+    }
+
+    #[test]
+    fn launch_json_reports_bad_input_as_json() {
+        assert!(launch_command::build_json("not json", "{}").contains("error"));
     }
 }

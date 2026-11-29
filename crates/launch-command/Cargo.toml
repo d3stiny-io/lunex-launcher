@@ -1,0 +1,13 @@
+[package]
+name = "launch-command"
+description = "Builds the Java launch command for a Minecraft version"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+game-resolver = { path = "../game-resolver" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

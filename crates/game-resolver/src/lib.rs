@@ -483,6 +483,11 @@ pub fn parse_asset_index(json: &str) -> Result<ResolvedAssets, ResolveError> {
     })
 }
 
+pub fn rules_match(rules: &serde_json::Value, platform: &Platform) -> Result<bool, ResolveError> {
+    let parsed = Vec::<RawRule>::deserialize(rules)?;
+    Ok(rules_allow(Some(&parsed), platform))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

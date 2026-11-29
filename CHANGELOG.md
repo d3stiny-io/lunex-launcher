@@ -14,3 +14,5 @@
 - Rust `download-engine` (HTTPS, streaming, SHA-1, progress, cancel); Kotlin now only polls it.
 - Libraries and assets resolver (`game-resolver`): platform rules, native classifiers, trusted URLs, safe paths, asset index.
 - Version downloads now fetch libraries and assets (shared across versions) using `game-resolver`.
+- Local (offline) accounts (`local-account`, vanilla offline UUIDs) with an account manager; Microsoft sign-in stays COMING SOON.
+- Launch command builder (`launch-command`): version arguments, rules, classpath, natives; exposed through JNI.

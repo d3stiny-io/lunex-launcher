@@ -25,6 +25,8 @@ compatible independent implementations.
 | JNI bridge (Rust library loaded by the app, arm64 only) | Built in CI, not yet verified on a device |
 | Horizon (Rust engine) | Researched: desktop only, no Android build |
 | Microsoft sign-in | **Coming Soon** (no fake login) |
+| Local (offline) accounts | Implemented, offline only |
+| Launch command builder (Rust) | Implemented and tested, not yet used by the app |
 
 ## Engine categories
 

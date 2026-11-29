@@ -58,6 +58,18 @@ object NativeBridge {
     fun parseAssetIndex(indexJson: String): String =
         if (loaded) nativeParseAssetIndex(indexJson) else NOT_LOADED
 
+    @JvmStatic
+    external fun nativeLocalAccount(name: String): String
+
+    @JvmStatic
+    external fun nativeBuildLaunch(versionJson: String, contextJson: String): String
+
+    fun localAccount(name: String): String =
+        if (loaded) nativeLocalAccount(name) else NOT_LOADED
+
+    fun buildLaunch(versionJson: String, contextJson: String): String =
+        if (loaded) nativeBuildLaunch(versionJson, contextJson) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

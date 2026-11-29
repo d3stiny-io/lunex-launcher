@@ -153,12 +153,12 @@ private fun ProfileChip(active: Account?, onClick: () -> Unit) {
             }
             Column {
                 Text(
-                    text = active?.displayName ?: "Accounts",
+                    text = active?.displayName ?: "Add account",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (active != null) active.type.label else "COMING SOON",
+                    text = if (active != null) active.type.label else "No account",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
