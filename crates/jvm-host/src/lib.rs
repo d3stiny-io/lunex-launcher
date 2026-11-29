@@ -36,11 +36,12 @@ fn test_options(java_home: &Path, log_dir: &Path) -> Result<Vec<CString>, JvmErr
         format!("-XX:ErrorFile={}/hs_err.log", log_dir.display()),
         "-Xshare:off".to_string(),
         "-XX:+UseSerialGC".to_string(),
-        "-Xmx128m".to_string(),
-        // Diagnostic: interpreter only. If this starts Java, the JIT compiler is the problem.
-        "-Xint".to_string(),
-        // The default code cache is too big for ARM64 branch offsets on some
-        // runtimes (HotSpot: "Field too big for insn"). A small cache avoids it.
+        "-Xmx64m".to_string(),
+        // 8u ARM64 HotSpot assumes its generated code is within 128 MB of
+        // libjvm.so (else: "Field too big for insn"). Keep every reservation
+        // that is made before the code cache small, so it stays in reach.
+        "-XX:CompressedClassSpaceSize=16m".to_string(),
+        "-XX:MaxMetaspaceSize=64m".to_string(),
         "-XX:ReservedCodeCacheSize=32m".to_string(),
     ];
     texts
@@ -195,6 +196,15 @@ mod option_tests {
         let texts: Vec<_> = opts.iter().map(|o| o.to_str().unwrap()).collect();
         assert!(texts.contains(&"-Djava.home=/rt/jdk"));
         assert!(texts.contains(&"-XX:ErrorFile=/logs/hs_err.log"));
+    }
+
+    #[test]
+    fn reservations_stay_small_so_code_stays_in_branch_range() {
+        let opts = test_options(Path::new("/rt/jdk"), Path::new("/logs")).unwrap();
+        let texts: Vec<_> = opts.iter().map(|o| o.to_str().unwrap()).collect();
+        assert!(texts.contains(&"-XX:CompressedClassSpaceSize=16m"));
+        assert!(texts.contains(&"-XX:ReservedCodeCacheSize=32m"));
+        assert!(!texts.contains(&"-Xint"));
     }
 
     #[test]
