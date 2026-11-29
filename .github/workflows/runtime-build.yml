@@ -8,57 +8,40 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 340
-    env:
-      TARGET: aarch64-linux-android
-      TARGET_JDK: aarch64
-      BUILD_FREETYPE_VERSION: "2.10.4"
-      JDK_DEBUG_LEVEL: release
-      JVM_VARIANTS: server
     steps:
       - name: Get the OpenJDK build scripts
         run: git clone --depth 1 https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch.git jdk-build
 
-      - name: Install build tools and a boot JDK
+      - name: Set up JDK 8 (boot JDK)
+        uses: actions/setup-java@v4
+        with:
+          java-version: 8
+          distribution: zulu
+
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y openjdk-8-jdk-headless zip unzip curl wget git autoconf make
-          sudo apt-get install -y openjdk-17-jdk-headless || true
+          sudo apt-get -y install autoconf python3 python-is-python3 unzip zip systemtap-sdt-dev gcc-multilib g++-multilib libxtst-dev libasound2-dev libelf-dev libfontconfig1-dev libx11-dev
 
-      - name: Fetch the Android NDK and toolchain
+      - name: Build the ARM64 runtime with the project's CI script
+        working-directory: jdk-build
+        run: bash ci_build_arch_aarch64.sh
+
+      - name: Rename and checksum the runtime
         working-directory: jdk-build
         run: |
-          chmod +x *.sh
-          ./extractndk.sh
-          ./maketoolchain.sh
-
-      - name: Build dependencies
-        working-directory: jdk-build
-        run: |
-          ./getlibs.sh
-          ./buildlibs.sh
-
-      - name: Build the JDK
-        working-directory: jdk-build
-        run: |
-          ./clonejdk.sh
-          ./buildjdk.sh
-          ./removejdkdebuginfo.sh
-          ./tarjdk.sh
-
-      - name: Package and checksum
-        working-directory: jdk-build
-        run: |
-          find . -name 'jdk*.tar.*' -print
-          cp "$(find . -name 'jdk*.tar.xz' -print -quit)" ../lunex-jre-aarch64-android.tar.xz
-          sha256sum ../lunex-jre-aarch64-android.tar.xz > ../lunex-jre-aarch64-android.tar.xz.sha256
+          ls -la jre8*.tar.xz
+          cp jre8-arm64-*.tar.xz ../lunex-jre8-aarch64-android.tar.xz
+          cd ..
+          sha256sum lunex-jre8-aarch64-android.tar.xz > lunex-jre8-aarch64-android.tar.xz.sha256
 
       - name: Upload runtime as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lunex-jre-aarch64-android
+          name: lunex-jre8-aarch64-android
           path: |
-            lunex-jre-aarch64-android.tar.xz
-            lunex-jre-aarch64-android.tar.xz.sha256
+            lunex-jre8-aarch64-android.tar.xz
+            lunex-jre8-aarch64-android.tar.xz.sha256
           retention-days: 14
