@@ -1,0 +1,64 @@
+name: Build Android ARM64 Java runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      TARGET: aarch64-linux-android
+      TARGET_JDK: aarch64
+      BUILD_FREETYPE_VERSION: "2.10.4"
+      JDK_DEBUG_LEVEL: release
+      JVM_VARIANTS: server
+    steps:
+      - name: Get the OpenJDK build scripts
+        run: git clone --depth 1 https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch.git jdk-build
+
+      - name: Install build tools and a boot JDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-8-jdk-headless zip unzip curl wget git autoconf make
+          sudo apt-get install -y openjdk-17-jdk-headless || true
+
+      - name: Fetch the Android NDK and toolchain
+        working-directory: jdk-build
+        run: |
+          chmod +x *.sh
+          ./extractndk.sh
+          ./maketoolchain.sh
+
+      - name: Build dependencies
+        working-directory: jdk-build
+        run: |
+          ./getlibs.sh
+          ./buildlibs.sh
+
+      - name: Build the JDK
+        working-directory: jdk-build
+        run: |
+          ./clonejdk.sh
+          ./buildjdk.sh
+          ./removejdkdebuginfo.sh
+          ./tarjdk.sh
+
+      - name: Package and checksum
+        working-directory: jdk-build
+        run: |
+          find . -name 'jdk*.tar.*' -print
+          cp "$(find . -name 'jdk*.tar.xz' -print -quit)" ../lunex-jre-aarch64-android.tar.xz
+          sha256sum ../lunex-jre-aarch64-android.tar.xz > ../lunex-jre-aarch64-android.tar.xz.sha256
+
+      - name: Upload runtime as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunex-jre-aarch64-android
+          path: |
+            lunex-jre-aarch64-android.tar.xz
+            lunex-jre-aarch64-android.tar.xz.sha256
+          retention-days: 14
