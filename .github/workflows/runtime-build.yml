@@ -1,4 +1,4 @@
-name: Build Android ARM64 Java runtime
+name: Build Android ARM64 Java runtimes (17 and 21)
 
 on:
   workflow_dispatch:
@@ -8,67 +8,51 @@ permissions:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [17, 21]
+    name: Java ${{ matrix.version }} for Android arm64
     runs-on: ubuntu-22.04
     timeout-minutes: 340
     steps:
+      # Pojav's build scripts for Java 17/21 (NDK r27b + clang), pinned to a commit.
       - name: Get the OpenJDK build scripts
-        run: git clone --depth 1 https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch.git jdk-build
+        run: |
+          git clone https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch.git jdk-build
+          git -C jdk-build checkout f3936fba6fcf14f45202c5dd8d2d8179dde051b2
+          git -C jdk-build log -1 --format='scripts at %H %cd'
 
-      - name: Set up JDK 8 (boot JDK)
+      - name: Set up boot JDK ${{ matrix.version }}
         uses: actions/setup-java@v4
         with:
-          java-version: 8
-          distribution: zulu
+          java-version: ${{ matrix.version }}
+          distribution: temurin
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get -y install autoconf python3 python-is-python3 unzip zip systemtap-sdt-dev gcc-multilib g++-multilib libxtst-dev libasound2-dev libelf-dev libfontconfig1-dev libx11-dev
+          sudo apt-get -y install autoconf python3 python-is-python3 unzip zip systemtap-sdt-dev libxtst-dev libasound2-dev libelf-dev libfontconfig1-dev libx11-dev libxext-dev libxrandr-dev libxrender-dev libxt-dev
 
-      # The newest jdk8u refuses GCC 4.x on ARM64 (JDK-8360869, added 2026-01-27),
-      # and the NDK r10e toolchain used here is GCC 4.9. Pin to the commit just
-      # before that change.
-      - name: Pin the JDK 8 source to a commit before the GCC check
+      - name: Build the ARM64 runtime
         working-directory: jdk-build
         run: |
-          cat > clonejdk.sh <<'SCRIPT'
-          #!/bin/bash
-          set -e
-          git init -q openjdk
-          cd openjdk
-          git remote add origin https://github.com/openjdk/jdk8u
-          git fetch -q --depth 1 origin 056cb52b36a6508d22baed7be0e1afb8c0aee09d
-          git checkout -q FETCH_HEAD
-          cd ..
-          if grep -rq "broken aarch64 gcc" openjdk/common/autoconf/toolchain.m4; then
-            echo "The GCC 4.x check is still in the source. Stopping early."
-            exit 1
-          fi
-          # The Android patch's one C++ standard hunk does not apply to this commit,
-          # so set it directly (buildjdk.sh applies the rest of the patches).
-          sed -i 's/CXXSTD_CXXFLAG="-std=gnu++98"/CXXSTD_CXXFLAG="-std=gnu++11"/' openjdk/common/autoconf/flags.m4
-          grep -q 'CXXSTD_CXXFLAG="-std=gnu++11"' openjdk/common/autoconf/flags.m4 || { echo "C++ standard edit failed"; exit 1; }
-          echo "JDK source pinned: $(git -C openjdk rev-parse HEAD)"
-          SCRIPT
-          chmod +x clonejdk.sh
-
-      - name: Build the ARM64 runtime with the project's CI script
-        working-directory: jdk-build
-        run: bash ci_build_arch_aarch64.sh
+          export TARGET_VERSION=${{ matrix.version }}
+          bash 1_ci_build_arch_aarch64.sh
 
       - name: Rename and checksum the runtime
         working-directory: jdk-build
         run: |
-          ls -la jre8*.tar.xz
-          cp jre8-arm64-*.tar.xz ../lunex-jre8-aarch64-android.tar.xz
+          ls -la jre${{ matrix.version }}-*.tar.xz
+          cp jre${{ matrix.version }}-arm64-*.tar.xz ../lunex-jre${{ matrix.version }}-aarch64-android.tar.xz
           cd ..
-          sha256sum lunex-jre8-aarch64-android.tar.xz > lunex-jre8-aarch64-android.tar.xz.sha256
+          sha256sum lunex-jre${{ matrix.version }}-aarch64-android.tar.xz | tee lunex-jre${{ matrix.version }}-aarch64-android.tar.xz.sha256
 
       - name: Upload runtime as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lunex-jre8-aarch64-android
+          name: lunex-jre${{ matrix.version }}-aarch64-android
           path: |
-            lunex-jre8-aarch64-android.tar.xz
-            lunex-jre8-aarch64-android.tar.xz.sha256
+            lunex-jre${{ matrix.version }}-aarch64-android.tar.xz
+            lunex-jre${{ matrix.version }}-aarch64-android.tar.xz.sha256
           retention-days: 14
