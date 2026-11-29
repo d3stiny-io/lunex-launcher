@@ -27,7 +27,8 @@ compatible independent implementations.
 | Microsoft sign-in | **Coming Soon** (no fake login) |
 | Local (offline) accounts | Implemented, offline only |
 | Launch command builder (Rust) | Implemented and tested, not yet used by the app |
-| Runtime check (Rust: ARM64 validation, version policy) | Implemented and tested, not yet used by the app |
+| Runtime check (Rust: ARM64 Android validation, version policy) | Used by the launch-readiness check, not yet tested on a device |
+| Java runtime import (user-supplied archive) | Rust unpacking tested; app screen not yet tested on a device. Running Java is not implemented |
 
 ## Engine categories
 

@@ -26,6 +26,8 @@ object LaunchReadiness {
     fun check(entry: SelectorEntry): Readiness {
         val files = AppPaths.files
         val versionDir = entry.versionId?.let { File(File(files, "versions"), it) }
+        val required = requiredJava(versionDir, entry.versionId)
+        val runtime = RuntimeManager.check(required)
         val req = JSONObject()
             .put("engine_status", entry.engine.status)
             .put(
@@ -34,7 +36,7 @@ object LaunchReadiness {
             )
             .put("libraries_ready", versionDir != null && File(versionDir, "libraries/.complete").isFile)
             .put("assets_ready", File(files, "assets/.complete").isFile)
-            .put("java_runtime_present", hasRuntime(files))
+            .put("java_runtime_present", runtime.selected != null)
             .put("graphics_backend_present", File(files, "renderers").list()?.isNotEmpty() == true)
             .put("account_signed_in", AccountManager.state.value.active != null)
 
@@ -45,13 +47,27 @@ object LaunchReadiness {
         val arr = out.getJSONArray("blockers")
         val blockers = List(arr.length()) { i ->
             val b = arr.getJSONObject(i)
-            Blocker(b.getString("id"), b.getString("message"))
+            val id = b.getString("id")
+            var message = b.getString("message")
+            // Say which Java is missing when other versions are installed.
+            if (id == "runtime" && entry.versionId != null && runtime.installed.isNotEmpty()) {
+                val have = runtime.installed.joinToString { "Java ${it.major}" }
+                message = "This version needs Java ${runtime.required}. Installed: $have."
+            }
+            Blocker(id, message)
         }
         return Readiness(out.getBoolean("ready"), blockers)
     }
 
-    private fun hasRuntime(files: File): Boolean =
-        File(files, "runtime").listFiles()?.any { File(it, "bin/java").isFile } == true
+    /** The Java major named by the version's JSON, or 0 when it names none. */
+    private fun requiredJava(versionDir: File?, versionId: String?): Int {
+        if (versionDir == null || versionId == null) return 0
+        return runCatching {
+            JSONObject(File(versionDir, "$versionId.json").readText())
+                .optJSONObject("javaVersion")
+                ?.optInt("majorVersion", 0) ?: 0
+        }.getOrDefault(0)
+    }
 }
 
 object Launcher {

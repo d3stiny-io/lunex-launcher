@@ -19,5 +19,7 @@ game-resolver = { path = "../game-resolver" }
 launch-command = { path = "../launch-command" }
 local-account = { path = "../local-account" }
 launch-engine = { path = "../launch-engine" }
+runtime-check = { path = "../runtime-check" }
+runtime-importer = { path = "../runtime-importer" }
 jni = "0.21"
 serde_json.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "runtime-importer"
+description = "Safely unpacks and validates a user-supplied Java runtime archive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+runtime-check = { path = "../runtime-check" }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+# `static` builds the bundled liblzma, since Android has no system copy to link.
+xz2 = { version = "0.1", features = ["static"] }
+serde_json.workspace = true
+thiserror.workspace = true

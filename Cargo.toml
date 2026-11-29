@@ -10,6 +10,7 @@ members = [
     "crates/launch-command",
     "crates/local-account",
     "crates/runtime-check",
+    "crates/runtime-importer",
     "crates/download-engine",
     "crates/launch-engine",
     "crates/lunex-jni",

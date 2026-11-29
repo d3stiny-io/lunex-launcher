@@ -12,6 +12,8 @@ through JNI.
   (https only, SHA-256 checksum, known ABIs, license required).
 - `compatibility-checker`: device versus manifest checks. Hard mismatches
   (ABI, Android API) override any status a manifest claims.
+- `runtime-check`: validates installed Java runtimes and picks one.
+- `runtime-importer`: unpacks a user-supplied runtime archive safely.
 
 Play is only allowed for engines whose status is `AndroidSupported` or
 `Arm64Supported`.

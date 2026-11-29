@@ -13,6 +13,7 @@ class MainActivity : ComponentActivity() {
         AppPaths.init(filesDir)
         DownloadManager.init(filesDir)
         SelectionStore.init(this)
+        RuntimeManager.init(this)
         enableEdgeToEdge()
         setContent {
             LunexTheme {

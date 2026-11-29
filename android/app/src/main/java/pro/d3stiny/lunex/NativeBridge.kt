@@ -70,6 +70,19 @@ object NativeBridge {
     fun buildLaunch(versionJson: String, contextJson: String): String =
         if (loaded) nativeBuildLaunch(versionJson, contextJson) else NOT_LOADED
 
+    @JvmStatic
+    external fun nativeCheckRuntime(root: String, requiredMajor: Int): String
+
+    @JvmStatic
+    external fun nativeImportRuntime(archivePath: String, root: String): String
+
+    fun checkRuntime(root: String, requiredMajor: Int): String =
+        if (loaded) nativeCheckRuntime(root, requiredMajor) else NOT_LOADED
+
+    /** Blocks while unpacking: call it off the main thread. */
+    fun importRuntime(archivePath: String, root: String): String =
+        if (loaded) nativeImportRuntime(archivePath, root) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

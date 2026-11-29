@@ -37,3 +37,10 @@ Taken from the Amethyst README. Verify each entry against its upstream before bu
 | OpenAL Soft | GPLv2 (check upstream terms) | No |
 | bhook | MIT | No |
 | ANGLE | "All Rights Reserved" (check upstream) | No |
+
+## Rust libraries used by the runtime importer
+
+| Component | License | Used in Lunex today? |
+| --- | --- | --- |
+| tar, flate2, xz2, lzma-sys | MIT or Apache-2.0 | Yes |
+| liblzma (XZ Utils, built into the app by lzma-sys) | Public domain | Yes |

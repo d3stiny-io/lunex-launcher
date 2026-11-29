@@ -55,6 +55,7 @@ import pro.d3stiny.lunex.Launcher
 import pro.d3stiny.lunex.NativeBridge
 import pro.d3stiny.lunex.Phase
 import pro.d3stiny.lunex.Readiness
+import pro.d3stiny.lunex.RuntimeManager
 import pro.d3stiny.lunex.SelectionStore
 import pro.d3stiny.lunex.SelectorEntry
 import pro.d3stiny.lunex.buildSelectorEntries
@@ -65,12 +66,13 @@ fun HomeScreen() {
     val tasks by DownloadManager.tasks.collectAsState()
     val selection by SelectionStore.selection.collectAsState()
     val accounts by AccountManager.state.collectAsState()
+    val runtimes by RuntimeManager.state.collectAsState()
     var showAccounts by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<LaunchOutcome?>(null) }
 
     val entries = remember(tasks) { buildSelectorEntries() }
     val selected = remember(entries, selection) { resolveSelection(entries, selection) }
-    val readiness = remember(selected, tasks, accounts) {
+    val readiness = remember(selected, tasks, accounts, runtimes) {
         selected?.let { LaunchReadiness.check(it) }
     }
 
@@ -197,6 +199,7 @@ private fun HomeBody(tasks: List<DownloadTask>, modifier: Modifier) {
                 note = "No providers installed. Manifests are validated before anything is installed.",
             )
         }
+        RuntimeCard()
         ActivityCard(tasks)
         Text(
             text = remember { NativeBridge.nativeInfo() },

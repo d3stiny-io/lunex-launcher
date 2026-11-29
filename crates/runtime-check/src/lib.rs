@@ -34,6 +34,8 @@ pub enum RuntimeError {
     NoJli,
     #[error("`{0}` is not a 64-bit ARM library")]
     NotArm64Library(String),
+    #[error("this is a desktop Linux (glibc) runtime, which cannot run on Android")]
+    DesktopLinux,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,6 +103,16 @@ fn check_arm64_elf(path: &Path) -> Result<(), RuntimeError> {
     }
 }
 
+/// Desktop Linux builds link against glibc's `libc.so.6`. Android's C library
+/// is `libc.so`, so such a runtime can never load on a phone.
+fn needs_glibc(path: &Path) -> bool {
+    const MARKER: &[u8] = b"libc.so.6\0";
+    // libjli is a small library, so a size cap keeps this cheap.
+    let mut data = Vec::new();
+    let read = fs::File::open(path).and_then(|f| f.take(8 << 20).read_to_end(&mut data));
+    read.is_ok() && data.windows(MARKER.len()).any(|w| w == MARKER)
+}
+
 fn path_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -121,6 +133,9 @@ pub fn inspect(dir: &Path) -> Result<RuntimeInfo, RuntimeError> {
     let jli = find_first(dir, &JLI_PATHS).ok_or(RuntimeError::NoJli)?;
     check_arm64_elf(&jvm)?;
     check_arm64_elf(&jli)?;
+    if needs_glibc(&jli) {
+        return Err(RuntimeError::DesktopLinux);
+    }
     Ok(RuntimeInfo {
         dir: path_string(dir),
         version,
@@ -327,6 +342,21 @@ mod tests {
             inspect(&short),
             Err(RuntimeError::NotArm64Library(_))
         ));
+    }
+
+    #[test]
+    fn desktop_linux_runtimes_are_rejected() {
+        let tmp = Tmp::new();
+        let dir = modern(&tmp.0, "glibc", "17.0.1");
+        let mut lib = elf(183);
+        lib.extend_from_slice(b"\0libc.so.6\0");
+        write(&dir, "lib/libjli.so", &lib);
+        assert_eq!(inspect(&dir), Err(RuntimeError::DesktopLinux));
+
+        let mut bionic = elf(183);
+        bionic.extend_from_slice(b"\0libc.so\0");
+        write(&dir, "lib/libjli.so", &bionic);
+        assert!(inspect(&dir).is_ok());
     }
 
     #[test]

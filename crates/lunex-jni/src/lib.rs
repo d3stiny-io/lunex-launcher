@@ -3,7 +3,7 @@
 
 use engine_provider_api::CompatibilityStatus;
 use jni::objects::{JClass, JString};
-use jni::sys::{jlong, jstring};
+use jni::sys::{jint, jlong, jstring};
 use jni::JNIEnv;
 use version_manager::VersionKind;
 
@@ -293,9 +293,50 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeBuildLaunch(
     to_jstring(&env, &out)
 }
 
+/// A Java major of zero or less means the version does not name one.
+fn required_major(value: jint) -> Option<u32> {
+    u32::try_from(value).ok().filter(|v| *v > 0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeCheckRuntime(
+    mut env: JNIEnv,
+    _class: JClass,
+    root: JString,
+    required: jint,
+) -> jstring {
+    let out = match env.get_string(&root) {
+        Ok(path) => runtime_check::check_json(&String::from(path), required_major(required)),
+        Err(_) => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
+/// Blocks while unpacking, so Kotlin must call this off the main thread.
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeImportRuntime(
+    mut env: JNIEnv,
+    _class: JClass,
+    archive: JString,
+    root: JString,
+) -> jstring {
+    let out = match read_two(&mut env, &archive, &root) {
+        Some((a, r)) => runtime_importer::import_json(&a, &r),
+        None => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_positive_java_majors_are_required() {
+        assert_eq!(required_major(17), Some(17));
+        assert_eq!(required_major(0), None);
+        assert_eq!(required_major(-1), None);
+    }
 
     #[test]
     fn known_status_maps_to_label() {
