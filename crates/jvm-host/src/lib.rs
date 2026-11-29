@@ -37,6 +37,8 @@ fn test_options(java_home: &Path, log_dir: &Path) -> Result<Vec<CString>, JvmErr
         "-Xshare:off".to_string(),
         "-XX:+UseSerialGC".to_string(),
         "-Xmx128m".to_string(),
+        // Diagnostic: interpreter only. If this starts Java, the JIT compiler is the problem.
+        "-Xint".to_string(),
         // The default code cache is too big for ARM64 branch offsets on some
         // runtimes (HotSpot: "Field too big for insn"). A small cache avoids it.
         "-XX:ReservedCodeCacheSize=32m".to_string(),
