@@ -307,6 +307,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "instances"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "integrity-verifier"
 version = "0.1.0"
 dependencies = [
@@ -365,6 +374,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jvm-host"
+version = "0.1.0"
+dependencies = [
+ "jni-sys 0.3.1",
+ "libloading",
+ "thiserror",
+]
+
+[[package]]
 name = "launch-command"
 version = "0.1.0"
 dependencies = [
@@ -388,6 +406,16 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "libloading"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
+dependencies = [
+ "cfg-if",
+ "windows-link",
+]
 
 [[package]]
 name = "litemap"
@@ -418,6 +446,7 @@ dependencies = [
  "download-engine",
  "engine-provider-api",
  "game-resolver",
+ "instances",
  "integrity-verifier",
  "jni",
  "launch-command",

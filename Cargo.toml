@@ -11,6 +11,8 @@ members = [
     "crates/local-account",
     "crates/runtime-check",
     "crates/runtime-importer",
+    "crates/instances",
+    "crates/jvm-host",
     "crates/download-engine",
     "crates/launch-engine",
     "crates/lunex-jni",

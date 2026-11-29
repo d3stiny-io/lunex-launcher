@@ -327,6 +327,20 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeImportRuntime(
     to_jstring(&env, &out)
 }
 
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeApplyInstanceOp(
+    mut env: JNIEnv,
+    _class: JClass,
+    store: JString,
+    op: JString,
+) -> jstring {
+    let out = match read_two(&mut env, &store, &op) {
+        Some((s, o)) => instances::apply_json(&s, &o),
+        None => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

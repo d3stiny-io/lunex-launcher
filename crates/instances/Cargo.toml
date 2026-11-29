@@ -1,0 +1,12 @@
+[package]
+name = "instances"
+description = "Named game setups (version, Java, memory, JVM arguments) with their own folders"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -21,5 +21,6 @@ local-account = { path = "../local-account" }
 launch-engine = { path = "../launch-engine" }
 runtime-check = { path = "../runtime-check" }
 runtime-importer = { path = "../runtime-importer" }
+instances = { path = "../instances" }
 jni = "0.21"
 serde_json.workspace = true

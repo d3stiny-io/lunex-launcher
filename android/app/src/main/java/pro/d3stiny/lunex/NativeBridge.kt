@@ -83,6 +83,13 @@ object NativeBridge {
     fun importRuntime(archivePath: String, root: String): String =
         if (loaded) nativeImportRuntime(archivePath, root) else NOT_LOADED
 
+    @JvmStatic
+    external fun nativeApplyInstanceOp(store: String, op: String): String
+
+    /** `store` is the saved list. Returns {"store": ...} or {"error": ...}. */
+    fun applyInstanceOp(store: String, op: String): String =
+        if (loaded) nativeApplyInstanceOp(store, op) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

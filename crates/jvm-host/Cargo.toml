@@ -1,0 +1,12 @@
+[package]
+name = "jvm-host"
+description = "Starts a Java virtual machine from a runtime's libjvm.so (spike)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+jni-sys = "0.3"
+libloading = "0.8"
+thiserror.workspace = true

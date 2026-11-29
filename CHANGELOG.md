@@ -19,3 +19,4 @@
 - Runtime check (`runtime-check`): validates ARM64 Java runtimes and picks one for a version. Runtime research notes added.
 - Java runtime import (`runtime-importer`): safely unpacks a user-supplied `.tar.xz`, `.tar.gz` or `.tar`, with a Java runtime card on Home. The launch check now uses `runtime-check` and the version's required Java.
 - `runtime-check` rejects desktop Linux (glibc) runtimes.
+- Instances (`instances`): create, rename and delete named game setups, each with a version, memory and JVM arguments, and a separate game folder. Launching does not use them yet.

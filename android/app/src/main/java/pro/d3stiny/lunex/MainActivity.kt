@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppPaths.init(filesDir)
         DownloadManager.init(filesDir)
+        InstanceManager.init(filesDir)
         SelectionStore.init(this)
         RuntimeManager.init(this)
         enableEdgeToEdge()

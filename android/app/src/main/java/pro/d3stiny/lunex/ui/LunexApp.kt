@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 private enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
     Versions("Versions", Icons.Filled.Menu),
+    Instances("Instances", Icons.Filled.List),
     Downloads("Downloads", Icons.Filled.ArrowDropDown),
     Controls("Controls", Icons.Filled.Settings),
 }
@@ -64,6 +66,7 @@ fun LunexApp() {
                 when (tab) {
                     Tab.Home -> HomeScreen()
                     Tab.Versions -> VersionsScreen()
+                    Tab.Instances -> InstancesScreen()
                     Tab.Downloads -> DownloadsScreen()
                     Tab.Controls -> ControlsTestScreen()
                 }
