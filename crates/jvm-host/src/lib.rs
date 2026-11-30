@@ -61,24 +61,28 @@ fn add_runtime_library_path(java_home: &Path) {
 
 /// Android's linker searches only the app's own folders for a library's
 /// dependencies, so the runtime's `lib/` folder is never searched. `libnio.so`
-/// needs `libnet.so` from there. Loading it first with `RTLD_GLOBAL` lets the
-/// later load find it by name. The handle is kept open for the process.
+/// needs `libnet.so`, and `libnet.so` needs `libjava.so` and `libjvm.so`. Those
+/// two are loaded once the VM has started, so this runs after that: it loads
+/// `libnet.so`, then `libnio.so`, by full path with `RTLD_GLOBAL`, so the
+/// JDK's own later load finds them by name. Handles stay open for the process.
+/// Each result goes to the game log, with the linker's message on failure.
 fn preload_jdk_natives(java_home: &Path) {
-    #[cfg(target_os = "android")]
-    add_runtime_library_path(java_home);
     #[cfg(unix)]
     {
         use libloading::os::unix::{Library as RawLibrary, RTLD_GLOBAL, RTLD_NOW};
-        for name in ["libnet.so"] {
+        for name in ["libnet.so", "libnio.so"] {
             let path = java_home.join("lib").join(name);
             if !path.is_file() {
+                eprintln!("lunex: {} is not in the runtime", path.display());
                 continue;
             }
             // SAFETY: the path is a JDK library shipped in the runtime folder.
-            if let Ok(lib) =
-                unsafe { RawLibrary::open(Some(path.as_os_str()), RTLD_NOW | RTLD_GLOBAL) }
-            {
-                std::mem::forget(lib);
+            match unsafe { RawLibrary::open(Some(path.as_os_str()), RTLD_NOW | RTLD_GLOBAL) } {
+                Ok(lib) => {
+                    eprintln!("lunex: preloaded {name}");
+                    std::mem::forget(lib);
+                }
+                Err(e) => eprintln!("lunex: could not preload {name}: {e}"),
             }
         }
     }
@@ -123,7 +127,8 @@ pub fn java_version(libjvm: &Path, java_home: &Path, log_dir: &Path) -> Result<S
         })
         .collect();
     // SAFETY: loading a library runs its initializers. The caller chooses the path.
-    preload_jdk_natives(java_home);
+    #[cfg(target_os = "android")]
+    add_runtime_library_path(java_home);
     let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
     // SAFETY: the symbol is a standard JNI entry point with this signature.
     let create: Symbol<CreateVm> =
@@ -359,7 +364,8 @@ pub fn run_main(
         .collect();
 
     // SAFETY: loading a library runs its initializers. The caller chooses the path.
-    preload_jdk_natives(java_home);
+    #[cfg(target_os = "android")]
+    add_runtime_library_path(java_home);
     let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
     // SAFETY: the symbol is a standard JNI entry point with this signature.
     let create: Symbol<CreateVm> =
@@ -383,6 +389,7 @@ pub fn run_main(
     if code != JNI_OK {
         return Err(JvmError::Create(code));
     }
+    preload_jdk_natives(java_home);
     // SAFETY: the VM started above, so its environment and table are valid.
     let result = unsafe { call_main(env.cast::<JNIEnv>(), spec) };
     // SAFETY: `vm` is the live VM created above; it is not used after this.
