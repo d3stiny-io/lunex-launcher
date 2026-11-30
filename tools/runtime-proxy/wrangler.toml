@@ -1,0 +1,8 @@
+name = "lunex-runtimes"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Tigris is S3-compatible. The bucket stays private; only this Worker reads it.
+[vars]
+TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
+TIGRIS_BUCKET = "lunex-runtimes"
