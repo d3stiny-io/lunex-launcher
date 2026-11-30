@@ -21,3 +21,4 @@
 - `runtime-check` rejects desktop Linux (glibc) runtimes.
 - Instances (`instances`): create, rename and delete named game setups, each with a version, memory and JVM arguments, and a separate game folder. Launching does not use them yet.
 - "Test Java" button on each imported runtime (`jvm-host`, `lunex-jni`): starts the runtime's JVM in a separate `:jvm` Android process and shows `java.version`, or the crash report if the process dies. The game still does not launch.
+- "Download Java" button and first-launch auto-download of Java 17 and 21 (`RuntimeSource`, `RuntimeDownloader`): HTTPS only, SHA-256 checked against `SHA256SUMS.txt`, then imported through the same checked importer. Auto-download runs once, only on an unmetered network. The bucket address in `RuntimeSource.BASE_URL` is still empty until the runtime bucket exists.

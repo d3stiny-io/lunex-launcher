@@ -49,9 +49,9 @@ fun RuntimeCard() {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Import an Android ARM64 Java runtime (.tar.xz, .tar.gz or .tar). " +
-                    "Lunex does not provide one. Use Test Java to check that it starts. " +
-                    "Only import files from a source you trust.",
+                text = "Minecraft needs Java. Download Java 17 and 21 for Lunex, or import " +
+                    "your own Android ARM64 runtime (.tar.xz, .tar.gz or .tar) from a " +
+                    "source you trust. Test Java checks that one starts.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -105,7 +105,12 @@ fun RuntimeCard() {
                 )
             }
             if (state.importing) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                val progress = state.progress
+                if (progress != null) {
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
             state.message?.let {
                 Text(
@@ -116,16 +121,27 @@ fun RuntimeCard() {
             }
             state.error?.let {
                 Text(
-                    text = "Import failed: $it",
+                    text = "Java setup failed: $it",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Button(
-                onClick = { picker.launch(arrayOf("*/*")) },
-                enabled = !state.importing,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Import runtime")
+                Button(
+                    onClick = { RuntimeManager.installFromServer() },
+                    enabled = !state.importing,
+                ) {
+                    Text("Download Java")
+                }
+                TextButton(
+                    onClick = { picker.launch(arrayOf("*/*")) },
+                    enabled = !state.importing,
+                ) {
+                    Text("Import runtime")
+                }
             }
         }
     }

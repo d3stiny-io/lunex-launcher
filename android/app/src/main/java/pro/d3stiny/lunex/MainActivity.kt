@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
         InstanceManager.init(filesDir)
         SelectionStore.init(this)
         RuntimeManager.init(this)
+        RuntimeManager.autoInstallIfMissing()
         enableEdgeToEdge()
         setContent {
             LunexTheme {
