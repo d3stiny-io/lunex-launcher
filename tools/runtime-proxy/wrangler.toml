@@ -8,4 +8,4 @@ routes = [{ pattern = "api.lunex.cc.cd", custom_domain = true }]
 # Tigris is S3-compatible. The bucket stays private; only this Worker reads it.
 [vars]
 TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
-TIGRIS_BUCKET = "lunex-runtimes"
+TIGRIS_BUCKET = "storage-d3stiny"

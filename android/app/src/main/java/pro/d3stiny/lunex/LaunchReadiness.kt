@@ -50,6 +50,11 @@ object LaunchReadiness {
             val b = arr.getJSONObject(i)
             val id = b.getString("id")
             var message = b.getString("message")
+            // Name the exact marker file checked, so a stale install is easy to spot.
+            diagnosticPath(id, files, versionDir)?.let { path ->
+                val state = if (File(path).isFile) "found" else "missing"
+                message = "$message\nChecked: $path ($state)"
+            }
             // Say which Java is missing when other versions are installed.
             if (id == "runtime" && entry.versionId != null && runtime.installed.isNotEmpty()) {
                 val have = runtime.installed.joinToString { "Java ${it.major}" }
@@ -59,6 +64,15 @@ object LaunchReadiness {
         }
         return Readiness(out.getBoolean("ready"), blockers)
     }
+
+    /** The marker file a blocker looks at, or null when it has none. */
+    private fun diagnosticPath(id: String, files: File, versionDir: File?): String? =
+        when (id) {
+            "client" -> versionDir?.let { File(it, "ready").path }
+            "libraries" -> versionDir?.let { File(it, "libraries.complete").path }
+            "assets" -> File(files, "assets/.complete").path
+            else -> null
+        }
 
     /** The Java major named by the version's JSON, or 0 when it names none. */
     internal fun requiredJava(versionDir: File?, versionId: String?): Int {
