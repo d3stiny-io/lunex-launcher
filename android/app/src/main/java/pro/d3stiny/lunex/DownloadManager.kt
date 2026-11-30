@@ -134,6 +134,10 @@ object DownloadManager {
                 )
             }
         }
+        // Written only after every library and asset has downloaded and checked out.
+        File(dir, "libraries.complete").writeText("ok")
+        File(gameRoot, "assets").mkdirs()
+        File(gameRoot, "assets/.complete").writeText("ok")
         File(dir, "ready").writeText("ok")
         setTask(item.id) { it.copy(phase = Phase.Done, stage = "", bytes = it.total, message = null) }
     }

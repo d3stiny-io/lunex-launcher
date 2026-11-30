@@ -35,7 +35,7 @@ object LaunchReadiness {
                 "client_jar_verified",
                 entry.versionId != null && DownloadManager.isDownloaded(entry.versionId),
             )
-            .put("libraries_ready", versionDir != null && File(versionDir, "libraries/.complete").isFile)
+            .put("libraries_ready", versionDir != null && File(versionDir, "libraries.complete").isFile)
             .put("assets_ready", File(files, "assets/.complete").isFile)
             .put("java_runtime_present", runtime.selected != null)
             .put("graphics_backend_present", File(files, "renderers").list()?.isNotEmpty() == true)
