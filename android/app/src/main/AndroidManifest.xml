@@ -20,6 +20,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Runs Minecraft in its own process so a game crash cannot close the launcher. -->
+        <service
+            android:name=".GameService"
+            android:exported="false"
+            android:process=":game" />
         <!-- Runs the Java test in its own process so a JVM crash cannot close the app. -->
         <service
             android:name=".JvmTestService"

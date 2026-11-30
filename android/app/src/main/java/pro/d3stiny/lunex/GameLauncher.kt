@@ -1,0 +1,229 @@
+package pro.d3stiny.lunex
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import java.io.File
+import java.util.zip.ZipFile
+import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class GameState(
+    val running: Boolean = false,
+    val message: String? = null,
+    val log: String = "",
+)
+
+/** Decides whether a launch can start, then starts it. */
+object Launcher {
+    fun tryLaunch(context: Context, entry: SelectorEntry): LaunchOutcome {
+        val readiness = LaunchReadiness.check(entry)
+        val settings = AppSettings.load()
+        // Test mode skips the two checks that are not built yet: the engine is
+        // not verified on Android, and no graphics backend is installed. That
+        // lets the game start, so its log shows how far it gets.
+        val blockers = readiness.blockers.filterNot {
+            settings.testMode && (it.id == "engine" || it.id == "graphics")
+        }
+        if (blockers.isNotEmpty()) return LaunchOutcome.Blocked(blockers)
+        val versionId = entry.versionId
+            ?: return LaunchOutcome.Failed("Download a Minecraft version first.")
+        val required = LaunchReadiness.requiredJava(
+            File(File(AppPaths.files, "versions"), versionId),
+            versionId,
+        )
+        val runtime = RuntimeManager.check(required).selected
+            ?: return LaunchOutcome.Failed("No Java runtime is installed.")
+        GameLauncher.start(context.applicationContext, versionId, runtime, settings)
+        return LaunchOutcome.Started
+    }
+}
+
+/** Builds the launch command and runs the game in the `:game` process. */
+object GameLauncher {
+    private const val LOG_LINES = 60
+    private const val LOG_REFRESH_MS = 2_000L
+
+    private val main = Handler(Looper.getMainLooper())
+    private val _state = MutableStateFlow(GameState())
+    val state: StateFlow<GameState> = _state.asStateFlow()
+
+    private var connection: ServiceConnection? = null
+    private var logFile: File? = null
+    private var finished = false
+
+    private val refresh = object : Runnable {
+        override fun run() {
+            if (!_state.value.running) return
+            _state.update { it.copy(log = readLog()) }
+            main.postDelayed(this, LOG_REFRESH_MS)
+        }
+    }
+
+    /** Call on the main thread. Does nothing while a game is running. */
+    fun start(app: Context, versionId: String, runtime: JavaRuntime, settings: AppSettings.Settings) {
+        if (_state.value.running) return
+        val log = File(app.filesDir, "game-logs/$versionId.log")
+        logFile = log
+        finished = false
+        _state.value = GameState(running = true, message = "Preparing Minecraft $versionId…")
+        thread(name = "lunex-game-prepare") {
+            val prepared = runCatching { prepare(versionId, settings, log) }
+            main.post {
+                prepared.fold(
+                    onSuccess = { command -> bind(app, runtime, log, command) },
+                    onFailure = { finish(app, error = it.message ?: "Could not prepare the game.") },
+                )
+            }
+        }
+    }
+
+    /** Runs off the main thread. Returns the launch command JSON. */
+    private fun prepare(versionId: String, settings: AppSettings.Settings, log: File): String {
+        val root = AppPaths.files
+        val versionDir = File(File(root, "versions"), versionId)
+        val versionJson = File(versionDir, "$versionId.json").readText()
+        val gameDir = File(root, "game/$versionId").apply { mkdirs() }
+        val natives = File(versionDir, "natives").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val account = AccountManager.state.value.active ?: error("No account selected.")
+        val context = JSONObject()
+            .put("player_name", account.displayName)
+            .put("player_uuid", account.uuid)
+            .put("access_token", "0")
+            .put("user_type", "legacy")
+            .put("game_dir", gameDir.absolutePath)
+            .put("assets_dir", File(root, "assets").absolutePath)
+            .put("libraries_dir", File(root, "libraries").absolutePath)
+            .put("natives_dir", natives.absolutePath)
+            .put("client_jar", File(versionDir, "client.jar").absolutePath)
+            .put("launcher_name", "Lunex")
+            .put("launcher_version", "0.1.0")
+            .put("extra_jvm_args", JSONArray().put("-Xmx${settings.memoryMb}M"))
+        val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
+        if (built.has("error")) error(built.getString("error"))
+
+        val libraries = built.optJSONArray("natives") ?: JSONArray()
+        for (i in 0 until libraries.length()) {
+            val item = libraries.getJSONObject(i)
+            val excluded = item.optJSONArray("exclude") ?: JSONArray()
+            NativeExtractor.extract(
+                jar = File(item.getString("path")),
+                into = natives,
+                exclude = List(excluded.length()) { excluded.getString(it) },
+            )
+        }
+
+        log.parentFile?.mkdirs()
+        log.delete()
+        return built.toString()
+    }
+
+    private fun bind(app: Context, runtime: JavaRuntime, log: File, command: String) {
+        _state.update { it.copy(message = "Starting Minecraft (Java ${runtime.major})…") }
+        main.post(refresh)
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+                val replyHandler = object : Handler(Looper.getMainLooper()) {
+                    override fun handleMessage(msg: Message) {
+                        if (msg.what != GameService.MSG_RESULT) return
+                        report(app, msg.data.getString(GameService.KEY_RESULT).orEmpty())
+                    }
+                }
+                val out = Message.obtain(null, GameService.MSG_RUN)
+                out.replyTo = Messenger(replyHandler)
+                out.data = Bundle().apply {
+                    putString(GameService.KEY_LIBJVM, runtime.jvmLib)
+                    putString(GameService.KEY_HOME, runtime.dir)
+                    putString(GameService.KEY_LOG, log.absolutePath)
+                    putString(GameService.KEY_COMMAND, command)
+                }
+                try {
+                    Messenger(binder).send(out)
+                } catch (e: Exception) {
+                    finish(app, error = "Could not reach the game process: ${e.message}")
+                }
+            }
+
+            // The process died before it reported back: a crash, not a game error.
+            override fun onServiceDisconnected(name: ComponentName) {
+                if (finished) return
+                finish(app, error = "The game process stopped unexpectedly." + crashNote())
+            }
+
+            override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)
+        }
+        connection = conn
+        val bound = app.bindService(Intent(app, GameService::class.java), conn, Context.BIND_AUTO_CREATE)
+        if (!bound) finish(app, error = "Could not start the game process.")
+    }
+
+    private fun report(app: Context, json: String) {
+        val o = runCatching { JSONObject(json) }.getOrNull()
+        when {
+            o == null -> finish(app, error = "Unreadable answer from the game.")
+            o.optBoolean("ok") -> finish(app, message = "Minecraft closed.")
+            else -> finish(app, error = o.optString("error", "Minecraft failed to start."))
+        }
+    }
+
+    private fun finish(app: Context, message: String? = null, error: String? = null) {
+        if (finished) return
+        finished = true
+        main.removeCallbacks(refresh)
+        connection?.let { runCatching { app.unbindService(it) } }
+        connection = null
+        _state.value = GameState(running = false, message = error ?: message, log = readLog())
+    }
+
+    private fun readLog(): String {
+        val file = logFile ?: return ""
+        if (!file.isFile) return ""
+        return runCatching { file.readLines().takeLast(LOG_LINES).joinToString("\n") }
+            .getOrDefault("")
+    }
+
+    /** The JVM's own crash report, when it managed to write one. */
+    private fun crashNote(): String {
+        val dir = logFile?.parentFile ?: return ""
+        val file = File(dir, "hs_err.log")
+        if (!file.isFile) return " No crash report was written."
+        val lines = runCatching { file.readLines().take(12) }.getOrDefault(emptyList())
+        return "\n" + lines.joinToString("\n")
+    }
+}
+
+/** Copies the `.so` files from a native library jar into the natives folder. */
+internal object NativeExtractor {
+    fun extract(jar: File, into: File, exclude: List<String>) {
+        into.mkdirs()
+        ZipFile(jar).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                val name = entry.name
+                if (entry.isDirectory || name.startsWith("META-INF/")) continue
+                if (exclude.any { name.startsWith(it) }) continue
+                // Only the file name, so an entry can never write outside the folder.
+                val target = File(into, name.substringAfterLast('/'))
+                zip.getInputStream(entry).use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+            }
+        }
+    }
+}

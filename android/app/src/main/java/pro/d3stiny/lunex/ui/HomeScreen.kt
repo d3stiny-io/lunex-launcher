@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pro.d3stiny.lunex.Account
@@ -49,6 +51,8 @@ import pro.d3stiny.lunex.DownloadManager
 import pro.d3stiny.lunex.DownloadTask
 import pro.d3stiny.lunex.Engine
 import pro.d3stiny.lunex.EngineCatalog
+import pro.d3stiny.lunex.GameLauncher
+import pro.d3stiny.lunex.GameState
 import pro.d3stiny.lunex.LaunchOutcome
 import pro.d3stiny.lunex.LaunchReadiness
 import pro.d3stiny.lunex.Launcher
@@ -67,6 +71,8 @@ fun HomeScreen() {
     val selection by SelectionStore.selection.collectAsState()
     val accounts by AccountManager.state.collectAsState()
     val runtimes by RuntimeManager.state.collectAsState()
+    val game by GameLauncher.state.collectAsState()
+    val context = LocalContext.current
     var showAccounts by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<LaunchOutcome?>(null) }
 
@@ -79,12 +85,13 @@ fun HomeScreen() {
     Column(Modifier.fillMaxSize()) {
         TopBar(active = accounts.active, onProfile = { showAccounts = true })
         HomeBody(tasks = tasks, modifier = Modifier.weight(1f))
+        if (game.running || game.message != null) GameStatusCard(game)
         LaunchBar(
             entries = entries,
             selected = selected,
             readiness = readiness,
             onSelect = { SelectionStore.select(it) },
-            onLaunch = { outcome = selected?.let { Launcher.tryLaunch(it) } },
+            onLaunch = { outcome = selected?.let { Launcher.tryLaunch(context, it) } },
         )
     }
 
@@ -446,6 +453,7 @@ private fun OutcomeDialog(outcome: LaunchOutcome, onDismiss: () -> Unit) {
                 when (outcome) {
                     is LaunchOutcome.Blocked -> "Can't launch yet"
                     is LaunchOutcome.Failed -> "Launch failed"
+                    LaunchOutcome.Started -> "Starting Minecraft"
                 },
             )
         },
@@ -460,8 +468,39 @@ private fun OutcomeDialog(outcome: LaunchOutcome, onDismiss: () -> Unit) {
                         outcome.blockers.forEach { Text("• ${it.message}") }
                     }
                     is LaunchOutcome.Failed -> Text(outcome.reason)
+                    LaunchOutcome.Started -> Text("Progress shows on the Home screen.")
                 }
             }
         },
     )
+}
+
+@Composable
+private fun GameStatusCard(game: GameState) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = game.message ?: "Minecraft is running…",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (game.log.isNotEmpty()) {
+                Text(
+                    text = game.log,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+        }
+    }
 }

@@ -373,9 +373,89 @@ pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeJavaVersion(
     to_jstring(&env, &out)
 }
 
+/// Runs the game described by a launch command (as `launch-command` writes
+/// it) and returns when the game exits. Output goes to `log_file`.
+/// Blocks, so Kotlin must only call this from the separate `:game` process.
+pub fn run_game_json(libjvm: &str, java_home: &str, log_file: &str, command_json: &str) -> String {
+    use std::path::Path;
+    let command: serde_json::Value = match serde_json::from_str(command_json) {
+        Ok(value) => value,
+        Err(e) => {
+            return serde_json::json!({ "error": format!("bad launch command: {e}") }).to_string()
+        }
+    };
+    let Some(main_class) = command.get("main_class").and_then(|v| v.as_str()) else {
+        return serde_json::json!({ "error": "launch command has no main class" }).to_string();
+    };
+    let strings = |key: &str| -> Vec<String> {
+        command
+            .get(key)
+            .and_then(|v| v.as_array())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let spec = jvm_host::MainSpec {
+        jvm_options: strings("jvm_args"),
+        main_class: main_class.to_string(),
+        program_args: strings("game_args"),
+    };
+    match jvm_host::run_main(
+        Path::new(libjvm),
+        Path::new(java_home),
+        Path::new(log_file),
+        &spec,
+    ) {
+        Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+        Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_pro_d3stiny_lunex_NativeBridge_nativeRunGame(
+    mut env: JNIEnv,
+    _class: JClass,
+    libjvm: JString,
+    java_home: JString,
+    log_file: JString,
+    command: JString,
+) -> jstring {
+    let read = |env: &mut JNIEnv, s: &JString| -> Option<String> {
+        env.get_string(s).ok().map(Into::into)
+    };
+    let out = match (
+        read(&mut env, &libjvm),
+        read(&mut env, &java_home),
+        read(&mut env, &log_file),
+        read(&mut env, &command),
+    ) {
+        (Some(a), Some(b), Some(c), Some(d)) => run_game_json(&a, &b, &c, &d),
+        _ => INVALID_ARGS.to_string(),
+    };
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn run_game_reports_bad_command_as_json() {
+        let out = run_game_json("/no/libjvm.so", "/no", "/tmp/x.log", "not json");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["error"].as_str().unwrap().contains("bad launch command"));
+    }
+
+    #[test]
+    fn run_game_needs_a_main_class() {
+        let out = run_game_json("/no/libjvm.so", "/no", "/tmp/x.log", "{}");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["error"].as_str().unwrap().contains("no main class"));
+    }
 
     #[test]
     fn a_missing_jvm_library_comes_back_as_json_error() {

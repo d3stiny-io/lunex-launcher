@@ -100,6 +100,16 @@ object NativeBridge {
     fun javaVersion(libjvm: String, javaHome: String, logDir: String): String =
         if (loaded) nativeJavaVersion(libjvm, javaHome, logDir) else NOT_LOADED
 
+    @JvmStatic
+    external fun nativeRunGame(libjvm: String, javaHome: String, logFile: String, command: String): String
+
+    /**
+     * Runs the game until it exits and returns {"ok": true} or {"error": ...}.
+     * Blocks, so call it only from the separate `:game` process.
+     */
+    fun runGame(libjvm: String, javaHome: String, logFile: String, command: String): String =
+        if (loaded) nativeRunGame(libjvm, javaHome, logFile, command) else NOT_LOADED
+
     fun nativeInfo(): String =
         if (loaded) "Native core: ${nativeVersion()}" else "Native core: not loaded"
 

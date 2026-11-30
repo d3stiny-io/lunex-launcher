@@ -19,6 +19,7 @@ data class Readiness(val ready: Boolean, val blockers: List<Blocker>)
 sealed interface LaunchOutcome {
     data class Blocked(val blockers: List<Blocker>) : LaunchOutcome
     data class Failed(val reason: String) : LaunchOutcome
+    data object Started : LaunchOutcome
 }
 
 object LaunchReadiness {
@@ -60,22 +61,12 @@ object LaunchReadiness {
     }
 
     /** The Java major named by the version's JSON, or 0 when it names none. */
-    private fun requiredJava(versionDir: File?, versionId: String?): Int {
+    internal fun requiredJava(versionDir: File?, versionId: String?): Int {
         if (versionDir == null || versionId == null) return 0
         return runCatching {
             JSONObject(File(versionDir, "$versionId.json").readText())
                 .optJSONObject("javaVersion")
                 ?.optInt("majorVersion", 0) ?: 0
         }.getOrDefault(0)
-    }
-}
-
-object Launcher {
-    fun tryLaunch(entry: SelectorEntry): LaunchOutcome {
-        val readiness = LaunchReadiness.check(entry)
-        if (!readiness.ready) return LaunchOutcome.Blocked(readiness.blockers)
-        return LaunchOutcome.Failed(
-            "The game runner is not implemented in this build, so nothing was started.",
-        )
     }
 }
