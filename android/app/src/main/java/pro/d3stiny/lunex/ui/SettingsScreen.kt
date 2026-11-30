@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,9 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.TextButton
+import kotlin.math.roundToInt
 import pro.d3stiny.lunex.AppSettings
 
-private val memoryChoices = listOf(1024, 1536, 2048)
+private const val MEMORY_MIN_MB = 512
+private const val MEMORY_MAX_MB = 3072
+private const val MEMORY_STEP_MB = 128
 
 @Composable
 fun SettingsScreen() {
@@ -47,15 +50,20 @@ fun SettingsScreen() {
             "Java heap for Minecraft. Above 2048 MB Android may close the game.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        memoryChoices.forEach { mb ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(
-                    selected = settings.memoryMb == mb,
-                    onClick = { update(settings.copy(memoryMb = mb)) },
-                )
-                Text("$mb MB")
-            }
-        }
+        Text(
+            "${settings.memoryMb} MB",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Slider(
+            value = settings.memoryMb.toFloat(),
+            onValueChange = { raw ->
+                val snapped = ((raw / MEMORY_STEP_MB).roundToInt() * MEMORY_STEP_MB)
+                settings = settings.copy(memoryMb = snapped.coerceIn(MEMORY_MIN_MB, MEMORY_MAX_MB))
+            },
+            onValueChangeFinished = { AppSettings.save(settings) },
+            valueRange = MEMORY_MIN_MB.toFloat()..MEMORY_MAX_MB.toFloat(),
+            steps = (MEMORY_MAX_MB - MEMORY_MIN_MB) / MEMORY_STEP_MB - 1,
+        )
 
         Text("Testing", style = MaterialTheme.typography.titleMedium)
         Row(
