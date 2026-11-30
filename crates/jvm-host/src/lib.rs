@@ -28,11 +28,44 @@ pub enum JvmError {
     Game(String),
 }
 
+/// Adds the runtime's `lib` folders to the linker's search path, so the
+/// `libnet.so` that `libnio.so` names is found by name. Bionic exports
+/// `android_update_LD_LIBRARY_PATH` from libdl for this. A missing symbol is
+/// skipped, and the preload above still runs.
+#[cfg(target_os = "android")]
+fn add_runtime_library_path(java_home: &Path) {
+    use libloading::os::unix::{Library as RawLibrary, RTLD_NOW};
+    use std::ffi::{c_char, CString};
+
+    let Ok(dl) = (unsafe { RawLibrary::open(Some("libdl.so"), RTLD_NOW) }) else {
+        return;
+    };
+    let Ok(sym) = (unsafe {
+        dl.get::<unsafe extern "C" fn(*const c_char)>(b"android_update_LD_LIBRARY_PATH\0")
+    }) else {
+        std::mem::forget(dl);
+        return;
+    };
+    let update = *sym;
+    let dirs = format!(
+        "{}:{}",
+        java_home.join("lib").display(),
+        java_home.join("lib").join("server").display()
+    );
+    if let Ok(dirs) = CString::new(dirs) {
+        // SAFETY: bionic copies the string, and it lives until this call returns.
+        unsafe { update(dirs.as_ptr()) };
+    }
+    std::mem::forget(dl);
+}
+
 /// Android's linker searches only the app's own folders for a library's
 /// dependencies, so the runtime's `lib/` folder is never searched. `libnio.so`
 /// needs `libnet.so` from there. Loading it first with `RTLD_GLOBAL` lets the
 /// later load find it by name. The handle is kept open for the process.
 fn preload_jdk_natives(java_home: &Path) {
+    #[cfg(target_os = "android")]
+    add_runtime_library_path(java_home);
     #[cfg(unix)]
     {
         use libloading::os::unix::{Library as RawLibrary, RTLD_GLOBAL, RTLD_NOW};
