@@ -1,4 +1,4 @@
-name: Build and publish Android ARM64 Java runtimes (17 and 21)
+name: Build and upload Android ARM64 Java runtimes (17 and 21)
 
 on:
   workflow_dispatch:
@@ -89,17 +89,25 @@ jobs:
           Build scripts and Android patches: https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch
           Built by the Lunex workflow in this repository (.github/workflows/runtime-build.yml).
           NOTICE
-          sha256sum lunex-jre*-aarch64-android.tar.xz > SHA256SUMS.txt
+          for v in 17 21; do
+            if [ -f "lunex-jre${v}-aarch64-android.tar.xz" ]; then
+              mv "lunex-jre${v}-aarch64-android.tar.xz" "java${v}.tar.xz"
+            fi
+          done
+          sha256sum java*.tar.xz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish the release
+      - name: Upload to Tigris storage (fixed file names)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ secrets.TIGRIS_BUCKET }}
         working-directory: runtimes
         run: |
-          TAG="runtimes-$(date +%Y%m%d-%H%M)"
-          gh release create "$TAG" \
-            --title "Java runtimes for Android arm64 ($TAG)" \
-            --notes "Java 17 and 21 runtimes for Lunex. See NOTICE.txt for licence and source." \
-            --latest \
-            lunex-jre*-aarch64-android.tar.xz SHA256SUMS.txt NOTICE.txt
+          for f in java17.tar.xz java21.tar.xz SHA256SUMS.txt NOTICE.txt; do
+            [ -f "$f" ] || continue
+            aws s3 cp "$f" "s3://$BUCKET/$f" \
+              --endpoint-url https://fly.storage.tigris.dev \
+              --cache-control "no-cache"
+          done
