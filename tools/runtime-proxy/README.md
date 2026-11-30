@@ -17,8 +17,7 @@ npx wrangler secret put TIGRIS_SECRET_ACCESS_KEY
 npx wrangler deploy
 ```
 
-`wrangler deploy` prints the address, like `https://lunex-runtimes.<you>.workers.dev`.
-Put that address in `RuntimeSource.BASE_URL` in the app.
+The app already uses `https://api.lunex.cc.cd/download/runtime`.
 
 Use the same Tigris access key as the `TIGRIS_*` repository secrets. It only needs
 read access to the bucket for the Worker, but the workflow's key already works.
@@ -26,7 +25,7 @@ read access to the bucket for the Worker, but the workflow's key already works.
 ## Test
 
 ```bash
-curl -I https://lunex-runtimes.<you>.workers.dev/SHA256SUMS.txt
+curl -I https://api.lunex.cc.cd/download/runtime/SHA256SUMS.txt
 ```
 
 A `200` means the bucket has files and the Worker can read them. A `404` means the

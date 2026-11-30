@@ -5,8 +5,8 @@ package pro.d3stiny.lunex
  * uploaded by `.github/workflows/runtime-build.yml`.
  */
 object RuntimeSource {
-    /** Public HTTPS address of the storage bucket, without a trailing slash. */
-    const val BASE_URL = ""
+    /** Public HTTPS address of the runtime proxy (tools/runtime-proxy), without a trailing slash. */
+    const val BASE_URL = "https://api.lunex.cc.cd/download/runtime"
 
     const val SUMS_FILE = "SHA256SUMS.txt"
 

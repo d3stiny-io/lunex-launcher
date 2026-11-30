@@ -2,6 +2,9 @@ name = "lunex-runtimes"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
 
+# Public address of the Worker. Cloudflare creates the DNS record for it.
+routes = [{ pattern = "api.lunex.cc.cd", custom_domain = true }]
+
 # Tigris is S3-compatible. The bucket stays private; only this Worker reads it.
 [vars]
 TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
