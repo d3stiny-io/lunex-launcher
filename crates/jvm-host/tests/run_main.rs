@@ -3,7 +3,7 @@
 //! game/Boom.class). Skipped when they are not set.
 
 use jvm_host::{run_main, MainSpec};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn env_paths() -> Option<(PathBuf, PathBuf, PathBuf)> {
     Some((
@@ -13,7 +13,7 @@ fn env_paths() -> Option<(PathBuf, PathBuf, PathBuf)> {
     ))
 }
 
-fn spec(main: &str, classdir: &PathBuf, args: &[&str]) -> MainSpec {
+fn spec(main: &str, classdir: &Path, args: &[&str]) -> MainSpec {
     MainSpec {
         jvm_options: vec!["-cp".into(), classdir.display().to_string()],
         main_class: main.into(),
