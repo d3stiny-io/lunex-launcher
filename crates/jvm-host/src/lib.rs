@@ -24,6 +24,8 @@ pub enum JvmError {
     Call(&'static str),
     #[error("a path contains a NUL byte")]
     BadPath,
+    #[error("{0}")]
+    Game(String),
 }
 
 type CreateVm = unsafe extern "system" fn(*mut *mut JavaVM, *mut *mut c_void, *mut c_void) -> jint;
@@ -214,4 +216,204 @@ mod option_tests {
             Err(JvmError::BadPath)
         ));
     }
+}
+
+/// What to run in the JVM: the launch command's JVM options, its main class and
+/// its game arguments. The JVM keeps running until the game's threads exit.
+#[derive(Debug, Clone)]
+pub struct MainSpec {
+    pub jvm_options: Vec<String>,
+    pub main_class: String,
+    pub program_args: Vec<String>,
+}
+
+#[cfg(unix)]
+extern "C" {
+    fn dup2(old_fd: i32, new_fd: i32) -> i32;
+}
+
+/// Sends this process's stdout and stderr to `log_file`, so the app can show
+/// what the game printed. Only the game process calls this.
+#[cfg(unix)]
+fn redirect_output(log_file: &Path) -> Result<(), JvmError> {
+    use std::os::unix::io::IntoRawFd;
+    let file = std::fs::File::create(log_file).map_err(|_| JvmError::BadPath)?;
+    let fd = file.into_raw_fd();
+    // SAFETY: both descriptors are open; fd 1 and 2 are this process's output.
+    unsafe {
+        if dup2(fd, 1) < 0 || dup2(fd, 2) < 0 {
+            return Err(JvmError::Call("dup2"));
+        }
+    }
+    Ok(())
+}
+
+/// The launch command writes `-cp <path>` as two entries. The JNI interface
+/// does not read that form, so it becomes `-Djava.class.path=<path>`.
+fn class_path_options(options: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(options.len());
+    let mut iter = options.iter();
+    while let Some(opt) = iter.next() {
+        if opt == "-cp" || opt == "-classpath" {
+            if let Some(path) = iter.next() {
+                out.push(format!("-Djava.class.path={path}"));
+            }
+        } else {
+            out.push(opt.clone());
+        }
+    }
+    out
+}
+
+/// Starts a JVM with `spec.jvm_options` and calls the game's `main`. Returns
+/// when the game's non-daemon threads have ended. Output goes to `log_file`.
+pub fn run_main(
+    libjvm: &Path,
+    java_home: &Path,
+    log_file: &Path,
+    spec: &MainSpec,
+) -> Result<(), JvmError> {
+    #[cfg(unix)]
+    redirect_output(log_file)?;
+
+    let mut texts: Vec<String> = vec![
+        format!("-Djava.home={}", java_home.display()),
+        format!(
+            "-XX:ErrorFile={}/hs_err.log",
+            log_file.parent().unwrap_or(Path::new(".")).display()
+        ),
+        "-XX:+UseSerialGC".to_string(),
+        "-XX:ReservedCodeCacheSize=32m".to_string(),
+        "-XX:CompressedClassSpaceSize=16m".to_string(),
+    ];
+    texts.extend(class_path_options(&spec.jvm_options));
+    let options: Vec<CString> = texts
+        .into_iter()
+        .map(|t| CString::new(t).map_err(|_| JvmError::BadPath))
+        .collect::<Result<_, _>>()?;
+    let mut raw: Vec<JavaVMOption> = options
+        .iter()
+        .map(|o| JavaVMOption {
+            optionString: o.as_ptr().cast_mut(),
+            extraInfo: ptr::null_mut(),
+        })
+        .collect();
+
+    // SAFETY: loading a library runs its initializers. The caller chooses the path.
+    let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
+    // SAFETY: the symbol is a standard JNI entry point with this signature.
+    let create: Symbol<CreateVm> =
+        unsafe { lib.get(b"JNI_CreateJavaVM\0") }.map_err(|e| JvmError::Symbol(e.to_string()))?;
+    let mut vm: *mut JavaVM = ptr::null_mut();
+    let mut env: *mut c_void = ptr::null_mut();
+    let mut args = JavaVMInitArgs {
+        version: JNI_VERSION_1_8,
+        nOptions: raw.len() as jint,
+        options: raw.as_mut_ptr(),
+        ignoreUnrecognized: 0,
+    };
+    // SAFETY: the pointers refer to valid locals, as JNI_CreateJavaVM expects.
+    let code = unsafe {
+        create(
+            &mut vm,
+            &mut env,
+            (&mut args as *mut JavaVMInitArgs).cast::<c_void>(),
+        )
+    };
+    if code != JNI_OK {
+        return Err(JvmError::Create(code));
+    }
+    // SAFETY: the VM started above, so its environment and table are valid.
+    let result = unsafe { call_main(env.cast::<JNIEnv>(), spec) };
+    // SAFETY: `vm` is the live VM created above; it is not used after this.
+    // DestroyJavaVM waits for the game's remaining non-daemon threads.
+    unsafe {
+        if let Some(destroy) = (**vm).DestroyJavaVM {
+            destroy(vm);
+        }
+    }
+    drop(lib);
+    result
+}
+
+/// SAFETY: `env` must be a valid JNIEnv for a thread attached to a live VM.
+unsafe fn call_main(env: *mut JNIEnv, spec: &MainSpec) -> Result<(), JvmError> {
+    let table = &**env;
+    let missing = |name| JvmError::Call(name);
+    let find_class = table.FindClass.ok_or(missing("FindClass"))?;
+    let get_static = table
+        .GetStaticMethodID
+        .ok_or(missing("GetStaticMethodID"))?;
+    let call_static_void = table
+        .CallStaticVoidMethod
+        .ok_or(missing("CallStaticVoidMethod"))?;
+    let new_string = table.NewStringUTF.ok_or(missing("NewStringUTF"))?;
+    let new_array = table.NewObjectArray.ok_or(missing("NewObjectArray"))?;
+    let set_element = table
+        .SetObjectArrayElement
+        .ok_or(missing("SetObjectArrayElement"))?;
+    let exception_check = table.ExceptionCheck.ok_or(missing("ExceptionCheck"))?;
+    let exception_describe = table
+        .ExceptionDescribe
+        .ok_or(missing("ExceptionDescribe"))?;
+    let exception_clear = table.ExceptionClear.ok_or(missing("ExceptionClear"))?;
+
+    let class_name =
+        CString::new(spec.main_class.replace('.', "/")).map_err(|_| JvmError::BadPath)?;
+    let class = find_class(env, class_name.as_ptr());
+    if class.is_null() || exception_check(env) != 0 {
+        exception_describe(env);
+        exception_clear(env);
+        return Err(JvmError::Game(format!(
+            "could not find the main class {}",
+            spec.main_class
+        )));
+    }
+    let main = get_static(
+        env,
+        class,
+        c"main".as_ptr(),
+        c"([Ljava/lang/String;)V".as_ptr(),
+    );
+    if main.is_null() || exception_check(env) != 0 {
+        exception_clear(env);
+        return Err(JvmError::Game(
+            "the main class has no main(String[]) method".to_string(),
+        ));
+    }
+
+    let string_class = find_class(env, c"java/lang/String".as_ptr());
+    if string_class.is_null() || exception_check(env) != 0 {
+        exception_clear(env);
+        return Err(JvmError::Call("FindClass java/lang/String"));
+    }
+    let array = new_array(
+        env,
+        spec.program_args.len() as jint,
+        string_class,
+        ptr::null_mut(),
+    );
+    if array.is_null() || exception_check(env) != 0 {
+        exception_clear(env);
+        return Err(JvmError::Call("NewObjectArray"));
+    }
+    for (i, arg) in spec.program_args.iter().enumerate() {
+        let text = CString::new(arg.as_str()).map_err(|_| JvmError::BadPath)?;
+        let value = new_string(env, text.as_ptr());
+        if value.is_null() || exception_check(env) != 0 {
+            exception_clear(env);
+            return Err(JvmError::Call("NewStringUTF"));
+        }
+        set_element(env, array, i as jint, value);
+    }
+
+    call_static_void(env, class, main, array);
+    if exception_check(env) != 0 {
+        exception_describe(env);
+        exception_clear(env);
+        return Err(JvmError::Game(
+            "the game stopped with an exception (see the log)".to_string(),
+        ));
+    }
+    Ok(())
 }
