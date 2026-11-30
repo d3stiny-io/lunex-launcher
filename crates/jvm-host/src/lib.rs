@@ -301,7 +301,12 @@ extern "C" {
 #[cfg(unix)]
 fn redirect_output(log_file: &Path) -> Result<(), JvmError> {
     use std::os::unix::io::IntoRawFd;
-    let file = std::fs::File::create(log_file).map_err(|_| JvmError::BadPath)?;
+    // Append, so lines the launcher wrote before the game started are kept.
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_file)
+        .map_err(|_| JvmError::BadPath)?;
     let fd = file.into_raw_fd();
     // SAFETY: both descriptors are open; fd 1 and 2 are this process's output.
     unsafe {

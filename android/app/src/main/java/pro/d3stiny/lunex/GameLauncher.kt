@@ -130,6 +130,13 @@ object GameLauncher {
 
         log.parentFile?.mkdirs()
         log.delete()
+        // Diagnostic: which native files exist, and which jars they came from.
+        val report = StringBuilder("lunex: natives dir ${natives.absolutePath}\n")
+        report.append("lunex: natives files: ${natives.list()?.sorted()?.joinToString(", ") ?: "none"}\n")
+        for (i in 0 until libraries.length()) {
+            report.append("lunex: extracted from ${libraries.getJSONObject(i).getString("path")}\n")
+        }
+        log.writeText(report.toString())
         return built.toString()
     }
 
