@@ -113,7 +113,7 @@ object GameLauncher {
             .put("client_jar", File(versionDir, "client.jar").absolutePath)
             .put("launcher_name", "Lunex")
             .put("launcher_version", "0.1.0")
-            .put("extra_jvm_args", JSONArray().put("-Xmx${settings.memoryMb}M"))
+            .put("extra_jvm_args", JSONArray().put("-Xmx${settings.memoryMb}M").put("-Xint"))
         val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
         if (built.has("error")) error(built.getString("error"))
 
