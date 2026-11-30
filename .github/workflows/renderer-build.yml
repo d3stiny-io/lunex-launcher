@@ -34,12 +34,14 @@ jobs:
             -DNOEGL=ON \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
-          find build -name "*.so" -print
+          # GL4ES writes its libraries into <source>/lib, not into the build folder.
+          find gl4es build -name "*.so*" -print
 
       - name: Check the library and what it needs
         run: |
-          LIB=$(find build -name "libGL*.so" | head -n 1)
-          test -n "$LIB" || { echo "No libGL .so was built"; exit 1; }
+          LIB=$(find gl4es build \( -name "libGL*.so*" -o -name "libgl4es*.so*" \) -print | head -n 1)
+          test -n "$LIB" || { echo "No GL library was built"; exit 1; }
+          echo "Using $LIB"
           mkdir -p dist
           cp "$LIB" dist/libgl4es.so
           # Must be 64-bit ARM, and must not need X11 (the phone has no X server).
