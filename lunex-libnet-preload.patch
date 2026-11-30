@@ -1,0 +1,52 @@
+diff --git a/crates/jvm-host/src/lib.rs b/crates/jvm-host/src/lib.rs
+index 912673b..0d61529 100644
+--- a/crates/jvm-host/src/lib.rs
++++ b/crates/jvm-host/src/lib.rs
+@@ -28,6 +28,31 @@ pub enum JvmError {
+     Game(String),
+ }
+ 
++/// Android's linker searches only the app's own folders for a library's
++/// dependencies, so the runtime's `lib/` folder is never searched. `libnio.so`
++/// needs `libnet.so` from there. Loading it first with `RTLD_GLOBAL` lets the
++/// later load find it by name. The handle is kept open for the process.
++fn preload_jdk_natives(java_home: &Path) {
++    #[cfg(unix)]
++    {
++        use libloading::os::unix::{Library as RawLibrary, RTLD_GLOBAL, RTLD_NOW};
++        for name in ["libnet.so"] {
++            let path = java_home.join("lib").join(name);
++            if !path.is_file() {
++                continue;
++            }
++            // SAFETY: the path is a JDK library shipped in the runtime folder.
++            if let Ok(lib) =
++                unsafe { RawLibrary::open(Some(path.as_os_str()), RTLD_NOW | RTLD_GLOBAL) }
++            {
++                std::mem::forget(lib);
++            }
++        }
++    }
++    #[cfg(not(unix))]
++    let _ = java_home;
++}
++
+ type CreateVm = unsafe extern "system" fn(*mut *mut JavaVM, *mut *mut c_void, *mut c_void) -> jint;
+ 
+ /// Builds the JVM option strings for a test start. `java.home` points at the
+@@ -65,6 +90,7 @@ pub fn java_version(libjvm: &Path, java_home: &Path, log_dir: &Path) -> Result<S
+         })
+         .collect();
+     // SAFETY: loading a library runs its initializers. The caller chooses the path.
++    preload_jdk_natives(java_home);
+     let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
+     // SAFETY: the symbol is a standard JNI entry point with this signature.
+     let create: Symbol<CreateVm> =
+@@ -300,6 +326,7 @@ pub fn run_main(
+         .collect();
+ 
+     // SAFETY: loading a library runs its initializers. The caller chooses the path.
++    preload_jdk_natives(java_home);
+     let lib = unsafe { Library::new(libjvm) }.map_err(|e| JvmError::Load(e.to_string()))?;
+     // SAFETY: the symbol is a standard JNI entry point with this signature.
+     let create: Symbol<CreateVm> =
