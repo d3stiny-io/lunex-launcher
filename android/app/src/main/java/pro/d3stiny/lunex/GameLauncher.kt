@@ -200,8 +200,13 @@ object GameLauncher {
     private fun readLog(): String {
         val file = logFile ?: return ""
         if (!file.isFile) return ""
-        return runCatching { file.readLines().takeLast(LOG_LINES).joinToString("\n") }
-            .getOrDefault("")
+        return runCatching {
+            val lines = file.readLines()
+            val tail = lines.takeLast(LOG_LINES)
+            // The launcher's own notes sit at the top and would fall off the tail.
+            val notes = lines.filter { it.startsWith("lunex:") && it !in tail }.take(20)
+            (notes + tail).joinToString("\n")
+        }.getOrDefault("")
     }
 
     /** The JVM's own crash report, when it managed to write one. */
