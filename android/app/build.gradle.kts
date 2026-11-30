@@ -54,6 +54,20 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets {
+        getByName("main") {
+            // Prebuilt Android libraries we bundle. See docs/LICENSING.md.
+            jniLibs.srcDir("third_party/jniLibs")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // The game's JVM opens these by file path, so they must be unpacked on install.
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {

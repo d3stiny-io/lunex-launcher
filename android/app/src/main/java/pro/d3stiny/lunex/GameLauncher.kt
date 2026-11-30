@@ -79,8 +79,9 @@ object GameLauncher {
         logFile = log
         finished = false
         _state.value = GameState(running = true, message = "Preparing Minecraft $versionId…")
+        val nativeLibs = app.applicationInfo.nativeLibraryDir
         thread(name = "lunex-game-prepare") {
-            val prepared = runCatching { prepare(versionId, settings, log) }
+            val prepared = runCatching { prepare(versionId, settings, log, nativeLibs) }
             main.post {
                 prepared.fold(
                     onSuccess = { command -> bind(app, runtime, log, command) },
@@ -91,7 +92,12 @@ object GameLauncher {
     }
 
     /** Runs off the main thread. Returns the launch command JSON. */
-    private fun prepare(versionId: String, settings: AppSettings.Settings, log: File): String {
+    private fun prepare(
+        versionId: String,
+        settings: AppSettings.Settings,
+        log: File,
+        nativeLibs: String,
+    ): String {
         val root = AppPaths.files
         val versionDir = File(File(root, "versions"), versionId)
         val versionJson = File(versionDir, "$versionId.json").readText()
@@ -113,7 +119,16 @@ object GameLauncher {
             .put("client_jar", File(versionDir, "client.jar").absolutePath)
             .put("launcher_name", "Lunex")
             .put("launcher_version", "0.1.0")
-            .put("extra_jvm_args", JSONArray().put("-Xmx${settings.memoryMb}M").put("-Xint"))
+            .put(
+                "extra_jvm_args",
+                JSONArray()
+                    .put("-Xmx${settings.memoryMb}M")
+                    .put("-Xint")
+                    // LWJGL and JNA load their Android builds from the app's own libraries.
+                    .put("-Dorg.lwjgl.librarypath=$nativeLibs")
+                    .put("-Djna.boot.library.path=$nativeLibs")
+                    .put("-Djna.nosys=true"),
+            )
         val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
         if (built.has("error")) error(built.getString("error"))
 
