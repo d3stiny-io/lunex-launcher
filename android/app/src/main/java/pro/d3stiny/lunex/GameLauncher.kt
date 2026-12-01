@@ -54,6 +54,7 @@ object Launcher {
 /** Builds the launch command and runs the game in the `:game` process. */
 object GameLauncher {
     private const val LOG_LINES = 60
+    private const val CRASH_LINES = 40
     private const val LOG_REFRESH_MS = 2_000L
 
     private val main = Handler(Looper.getMainLooper())
@@ -62,12 +63,15 @@ object GameLauncher {
 
     private var connection: ServiceConnection? = null
     private var logFile: File? = null
+    private var exportDir: File? = null
+    private var exportGameDir: File? = null
     private var finished = false
 
     private val refresh = object : Runnable {
         override fun run() {
             if (!_state.value.running) return
             _state.update { it.copy(log = readLog()) }
+            thread(name = "lunex-log-export") { exportLogs() }
             main.postDelayed(this, LOG_REFRESH_MS)
         }
     }
@@ -77,6 +81,9 @@ object GameLauncher {
         if (_state.value.running) return
         val log = File(app.filesDir, "game-logs/$versionId.log")
         logFile = log
+        // Visible in a file manager at Android/data/pro.d3stiny.lunex/files/logs
+        exportDir = app.getExternalFilesDir(null)?.let { File(it, "logs") }
+        exportGameDir = File(AppPaths.files, "game/$versionId")
         finished = false
         _state.value = GameState(running = true, message = "Preparing Minecraft $versionId…")
         val nativeLibs = app.applicationInfo.nativeLibraryDir
@@ -210,6 +217,7 @@ object GameLauncher {
         connection?.let { runCatching { app.unbindService(it) } }
         connection = null
         _state.value = GameState(running = false, message = error ?: message, log = readLog())
+        thread(name = "lunex-log-export") { exportLogs() }
     }
 
     private fun readLog(): String {
@@ -220,8 +228,52 @@ object GameLauncher {
             val tail = lines.takeLast(LOG_LINES)
             // The launcher's own notes sit at the top and would fall off the tail.
             val notes = lines.filter { it.startsWith("lunex:") && it !in tail }.take(20)
-            (notes + tail).joinToString("\n")
+            // Minecraft's crash report puts the actual exception near its top, far above the
+            // tail. Show that part on its own so the cause is visible.
+            val crash = crashHeader(lines).filter { it !in tail }
+            val parts = mutableListOf<String>()
+            parts += notes
+            if (crash.isNotEmpty()) {
+                parts += "--- crash report (top) ---"
+                parts += crash
+                parts += "--- end of the log ---"
+            }
+            parts += tail
+            parts.joinToString("\n")
         }.getOrDefault("")
+    }
+
+    /**
+     * Copies the logs to the app's public-ish folder, `Android/data/pro.d3stiny.lunex/files/logs`,
+     * so they can be opened or shared from a file manager. Best effort.
+     */
+    private fun exportLogs() {
+        runCatching {
+            val out = exportDir ?: return
+            out.mkdirs()
+            val log = logFile
+            log?.takeIf { it.isFile }?.copyTo(File(out, "game.log"), overwrite = true)
+            log?.parentFile?.let { File(it, "hs_err.log") }?.takeIf { it.isFile }
+                ?.copyTo(File(out, "hs_err.log"), overwrite = true)
+            val game = exportGameDir ?: return
+            File(game, "logs/latest.log").takeIf { it.isFile }
+                ?.copyTo(File(out, "minecraft-latest.log"), overwrite = true)
+            File(game, "crash-reports").listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
+                ?.copyTo(File(out, "crash-report.txt"), overwrite = true)
+        }
+    }
+
+    /** The first part of a Minecraft crash report: description, exception and top stack frames. */
+    private fun crashHeader(lines: List<String>): List<String> {
+        val start = lines.indexOfFirst { it.contains("Minecraft Crash Report") }
+        if (start < 0) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in start until minOf(lines.size, start + CRASH_LINES)) {
+            val line = lines[i]
+            if (i > start && line.contains("-- System Details --")) break
+            out += line
+        }
+        return out
     }
 
     /** The JVM's own crash report, when it managed to write one. */
