@@ -298,7 +298,11 @@ pub fn build(
     }
 
     let resolved = game_resolver::resolve_version(version_json, &platform)?;
-    let mut classpath: Vec<String> = ctx.prepend_classpath.iter().map(|p| path_string(p)).collect();
+    let mut classpath: Vec<String> = ctx
+        .prepend_classpath
+        .iter()
+        .map(|p| path_string(p))
+        .collect();
     let mut natives = Vec::new();
     for lib in &resolved.libraries {
         let full = ctx.libraries_dir.join(&lib.path);
@@ -494,7 +498,10 @@ mod tests {
         let mut c = ctx();
         c.prepend_classpath = vec!["/data/glfw/lwjgl-glfw-classes.jar".into()];
         let cmd = run(&modern(), &c).unwrap();
-        assert_eq!(cmd.classpath.first().unwrap(), "/data/glfw/lwjgl-glfw-classes.jar");
+        assert_eq!(
+            cmd.classpath.first().unwrap(),
+            "/data/glfw/lwjgl-glfw-classes.jar"
+        );
         assert_eq!(cmd.classpath.last().unwrap(), "/data/ver/client.jar");
     }
 
