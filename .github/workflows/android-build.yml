@@ -30,6 +30,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Fetch PojavLauncher sources (pinned)
+        run: bash scripts/fetch-pojavlauncher.sh
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
       - name: Verify APK

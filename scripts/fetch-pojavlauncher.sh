@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Fetches the pieces of PojavLauncher that Lunex builds on, at a pinned commit.
+# Source: https://github.com/PojavLauncherTeam/PojavLauncher (LGPL-3.0). See docs/LICENSING.md.
+set -euo pipefail
+
+POJAV_REPO="https://github.com/PojavLauncherTeam/PojavLauncher"
+POJAV_COMMIT="b12ad048157b3aa255d078c235dd4571e1900309"
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+git init -q "$tmp"
+git -C "$tmp" remote add origin "$POJAV_REPO"
+git -C "$tmp" fetch -q --depth 1 origin "$POJAV_COMMIT"
+git -C "$tmp" checkout -q FETCH_HEAD
+
+src="$tmp/app_pojavlauncher/src/main"
+dst_jni="$root/android/app/src/main/cpp/pojavlauncher"
+dst_glfw="$root/android/app/third_party/glfw"
+
+rm -rf "$dst_jni"
+mkdir -p "$dst_jni" "$dst_glfw"
+cp -r "$src/jni/." "$dst_jni/"
+cp "$src/assets/components/lwjgl3/lwjgl-glfw-classes.jar" "$dst_glfw/"
+cp "$tmp/LICENSE" "$dst_jni/PojavLauncher-LICENSE.txt"
+
+sha256sum "$dst_glfw/lwjgl-glfw-classes.jar"
+echo "Fetched PojavLauncher $POJAV_COMMIT"

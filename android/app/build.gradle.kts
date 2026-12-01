@@ -62,6 +62,12 @@ android {
         }
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     packaging {
         jniLibs {
             // The game's JVM opens these by file path, so they must be unpacked on install.
