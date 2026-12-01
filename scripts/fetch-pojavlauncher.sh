@@ -25,5 +25,12 @@ cp -r "$src/jni/." "$dst_jni/"
 cp "$src/assets/components/lwjgl3/lwjgl-glfw-classes.jar" "$dst_glfw/"
 cp "$tmp/LICENSE" "$dst_jni/PojavLauncher-LICENSE.txt"
 
+# The shipped jar's CallbackBridge predates the natives in input_bridge_v3.c.
+# Replace that one class with Lunex's build (scripts/lwjgl-patch). Needs javac and jar (JDK 8+).
+build="$(mktemp -d)"
+trap 'rm -rf "$tmp" "$build"' EXIT
+javac --release 8 -d "$build" "$root/scripts/lwjgl-patch/org/lwjgl/glfw/CallbackBridge.java"
+jar uf "$(cd "$dst_glfw" && pwd)/lwjgl-glfw-classes.jar" -C "$build" org/lwjgl/glfw/CallbackBridge.class
+
 sha256sum "$dst_glfw/lwjgl-glfw-classes.jar"
 echo "Fetched PojavLauncher $POJAV_COMMIT"
