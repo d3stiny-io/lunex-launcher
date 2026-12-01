@@ -139,6 +139,8 @@ object GameLauncher {
             .put("launcher_version", "0.1.0")
             // The PojavLauncher GLFW classes replace the desktop GLFW that Mojang ships.
             .put("prepend_classpath", JSONArray().put(installGlfwClasses(app).absolutePath))
+            // libpojavexec.so is packed into the APK, so it lives in the app's native library folder.
+            .put("extra_library_dirs", JSONArray().put(nativeLibs))
             .put(
                 "extra_jvm_args",
                 JSONArray()

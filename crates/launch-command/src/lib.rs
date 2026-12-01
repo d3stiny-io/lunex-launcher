@@ -46,6 +46,10 @@ pub struct LaunchContext {
     /// Used for the PojavLauncher GLFW classes that replace the desktop GLFW.
     #[serde(default)]
     pub prepend_classpath: Vec<PathBuf>,
+    /// Folders added to java.library.path after the natives folder, such as the
+    /// app's own native library folder that holds libpojavexec.so.
+    #[serde(default)]
+    pub extra_library_dirs: Vec<PathBuf>,
 }
 
 impl fmt::Debug for LaunchContext {
@@ -200,7 +204,12 @@ fn variables(
         "game_assets",
         path_string(&ctx.assets_dir.join("virtual").join("legacy")),
     );
-    vars.insert("natives_directory", path_string(&ctx.natives_dir));
+    let library_path = std::iter::once(&ctx.natives_dir)
+        .chain(ctx.extra_library_dirs.iter())
+        .map(|p| path_string(p))
+        .collect::<Vec<_>>()
+        .join(":");
+    vars.insert("natives_directory", library_path);
     vars.insert("library_directory", path_string(&ctx.libraries_dir));
     vars.insert("launcher_name", ctx.launcher_name.clone());
     vars.insert("launcher_version", ctx.launcher_version.clone());
@@ -486,6 +495,7 @@ mod tests {
             resolution: None,
             extra_jvm_args: vec!["-Xmx1G".into()],
             prepend_classpath: Vec::new(),
+            extra_library_dirs: Vec::new(),
         }
     }
 
@@ -503,6 +513,16 @@ mod tests {
             "/data/glfw/lwjgl-glfw-classes.jar"
         );
         assert_eq!(cmd.classpath.last().unwrap(), "/data/ver/client.jar");
+    }
+
+    #[test]
+    fn extra_library_dirs_follow_the_natives_folder() {
+        let mut c = ctx();
+        c.extra_library_dirs = vec!["/data/apk/lib".into()];
+        let cmd = run(&modern(), &c).unwrap();
+        assert!(cmd
+            .jvm_args
+            .contains(&"-Djava.library.path=/data/natives:/data/apk/lib".to_string()));
     }
 
     #[test]
