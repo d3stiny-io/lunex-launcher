@@ -88,7 +88,7 @@ object GameLauncher {
         _state.value = GameState(running = true, message = "Preparing Minecraft $versionId…")
         val nativeLibs = app.applicationInfo.nativeLibraryDir
         thread(name = "lunex-game-prepare") {
-            val prepared = runCatching { prepare(versionId, settings, log, nativeLibs) }
+            val prepared = runCatching { prepare(app, versionId, settings, log, nativeLibs) }
             main.post {
                 prepared.fold(
                     onSuccess = { command -> bind(app, runtime, log, command) },
@@ -98,8 +98,19 @@ object GameLauncher {
         }
     }
 
+    /** Copies the PojavLauncher GLFW classes out of the APK so the JVM can read them from disk. */
+    private fun installGlfwClasses(app: Context): File {
+        val out = File(AppPaths.files, "glfw/lwjgl-glfw-classes.jar")
+        out.parentFile?.mkdirs()
+        app.assets.open("glfw/lwjgl-glfw-classes.jar").use { input ->
+            out.outputStream().use { input.copyTo(it) }
+        }
+        return out
+    }
+
     /** Runs off the main thread. Returns the launch command JSON. */
     private fun prepare(
+        app: Context,
         versionId: String,
         settings: AppSettings.Settings,
         log: File,
@@ -126,6 +137,8 @@ object GameLauncher {
             .put("client_jar", File(versionDir, "client.jar").absolutePath)
             .put("launcher_name", "Lunex")
             .put("launcher_version", "0.1.0")
+            // The PojavLauncher GLFW classes replace the desktop GLFW that Mojang ships.
+            .put("prepend_classpath", JSONArray().put(installGlfwClasses(app).absolutePath))
             .put(
                 "extra_jvm_args",
                 JSONArray()

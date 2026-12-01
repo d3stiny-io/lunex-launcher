@@ -42,6 +42,10 @@ pub struct LaunchContext {
     pub resolution: Option<(u32, u32)>,
     #[serde(default)]
     pub extra_jvm_args: Vec<String>,
+    /// Jars placed before the game's own libraries on the classpath, in order.
+    /// Used for the PojavLauncher GLFW classes that replace the desktop GLFW.
+    #[serde(default)]
+    pub prepend_classpath: Vec<PathBuf>,
 }
 
 impl fmt::Debug for LaunchContext {
@@ -294,7 +298,7 @@ pub fn build(
     }
 
     let resolved = game_resolver::resolve_version(version_json, &platform)?;
-    let mut classpath = Vec::new();
+    let mut classpath: Vec<String> = ctx.prepend_classpath.iter().map(|p| path_string(p)).collect();
     let mut natives = Vec::new();
     for lib in &resolved.libraries {
         let full = ctx.libraries_dir.join(&lib.path);
@@ -477,11 +481,21 @@ mod tests {
             launcher_version: "0.1.0".into(),
             resolution: None,
             extra_jvm_args: vec!["-Xmx1G".into()],
+            prepend_classpath: Vec::new(),
         }
     }
 
     fn run(version: &Value, ctx: &LaunchContext) -> Result<LaunchCommand, LaunchError> {
         build(&version.to_string(), ctx, &Platform::android_arm64())
+    }
+
+    #[test]
+    fn prepended_jars_come_first_and_client_jar_stays_last() {
+        let mut c = ctx();
+        c.prepend_classpath = vec!["/data/glfw/lwjgl-glfw-classes.jar".into()];
+        let cmd = run(&modern(), &c).unwrap();
+        assert_eq!(cmd.classpath.first().unwrap(), "/data/glfw/lwjgl-glfw-classes.jar");
+        assert_eq!(cmd.classpath.last().unwrap(), "/data/ver/client.jar");
     }
 
     #[test]

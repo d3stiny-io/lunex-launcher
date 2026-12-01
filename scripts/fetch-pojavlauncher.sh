@@ -17,7 +17,7 @@ git -C "$tmp" checkout -q FETCH_HEAD
 
 src="$tmp/app_pojavlauncher/src/main"
 dst_jni="$root/android/app/src/main/cpp/pojavlauncher"
-dst_glfw="$root/android/app/third_party/glfw"
+dst_glfw="$root/android/app/src/main/assets/glfw"
 
 rm -rf "$dst_jni"
 mkdir -p "$dst_jni" "$dst_glfw"
