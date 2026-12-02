@@ -399,6 +399,14 @@ pub fn run_game_json(libjvm: &str, java_home: &str, log_file: &str, command_json
             })
             .unwrap_or_default()
     };
+    // Minecraft writes logs/ and other files relative to the working directory. Android starts
+    // the process in "/", which is read-only, so move into the game folder first.
+    if let Some(dir) = command.get("working_dir").and_then(|v| v.as_str()) {
+        if let Err(e) = std::env::set_current_dir(dir) {
+            return serde_json::json!({ "error": format!("could not open the game folder: {e}") })
+                .to_string();
+        }
+    }
     let spec = jvm_host::MainSpec {
         jvm_options: strings("jvm_args"),
         main_class: main_class.to_string(),
@@ -448,6 +456,18 @@ mod tests {
         let out = run_game_json("/no/libjvm.so", "/no", "/tmp/x.log", "not json");
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert!(v["error"].as_str().unwrap().contains("bad launch command"));
+    }
+
+    #[test]
+    fn run_game_reports_a_missing_game_folder() {
+        let out = run_game_json(
+            "/no/libjvm.so",
+            "/no",
+            "/tmp/x.log",
+            r#"{"main_class":"A","working_dir":"/no/such/game/folder"}"#,
+        );
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["error"].as_str().unwrap().contains("game folder"));
     }
 
     #[test]
