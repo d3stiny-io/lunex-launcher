@@ -155,6 +155,8 @@ object GameLauncher {
             )
         val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
         if (built.has("error")) error(built.getString("error"))
+        // The JVM starts in this folder, so Minecraft's logs/ folder is created inside the game.
+        built.put("working_dir", gameDir.absolutePath)
 
         val libraries = built.optJSONArray("natives") ?: JSONArray()
         for (i in 0 until libraries.length()) {
