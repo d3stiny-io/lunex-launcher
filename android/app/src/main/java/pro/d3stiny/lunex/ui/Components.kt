@@ -1,11 +1,13 @@
 package pro.d3stiny.lunex.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import pro.d3stiny.lunex.R
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,20 +49,13 @@ fun LunexLogo(modifier: Modifier = Modifier) {
     }
 }
 
-/** The Lunex mark for the side rail and header: a rounded square with an "L". */
+/** The Lunex icon for the side rail and header, drawn without a background. */
 @Composable
 fun RailMark(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.primary),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "L",
-            color = MaterialTheme.colorScheme.onPrimary,
-            fontWeight = FontWeight.Black,
-            style = MaterialTheme.typography.titleMedium,
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_launcher_foreground),
+        contentDescription = "Lunex",
+        // The icon keeps a wide margin inside its own box, so it is scaled up to fill the space.
+        modifier = modifier.graphicsLayer { scaleX = 1.6f; scaleY = 1.6f },
+    )
 }

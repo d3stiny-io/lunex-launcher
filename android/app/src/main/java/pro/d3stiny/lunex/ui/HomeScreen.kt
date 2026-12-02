@@ -359,20 +359,13 @@ private fun Chip(text: String) {
     )
 }
 
-/** A small grass block, drawn so the launcher needs no image files. */
+/** A plain grass block: a green top over dirt, with no texture. */
 @Composable
 private fun BlockIcon(modifier: Modifier) {
     Canvas(modifier.clip(RoundedCornerShape(12.dp))) {
-        val unit = size.width / 8f
-        val grass = unit * 2.4f
+        val grass = size.height * 0.36f
         drawRect(Color(0xFF8A5A2E))
         drawRect(Color(0xFF5FAE3D), size = Size(size.width, grass))
-        drawRect(Color(0xFF4A8F2E), topLeft = Offset(unit * 1f, grass - unit * 0.6f), size = Size(unit, unit * 0.6f))
-        drawRect(Color(0xFF4A8F2E), topLeft = Offset(unit * 5f, grass - unit * 0.6f), size = Size(unit * 1.5f, unit * 0.6f))
-        val speck = Color(0xFF6E4524)
-        drawRect(speck, topLeft = Offset(unit * 1.5f, grass + unit * 1.2f), size = Size(unit, unit))
-        drawRect(speck, topLeft = Offset(unit * 5f, grass + unit * 2f), size = Size(unit, unit))
-        drawRect(speck, topLeft = Offset(unit * 3f, grass + unit * 3.4f), size = Size(unit, unit))
     }
 }
 
