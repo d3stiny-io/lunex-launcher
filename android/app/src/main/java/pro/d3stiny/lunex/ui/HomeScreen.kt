@@ -1,15 +1,18 @@
 package pro.d3stiny.lunex.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,12 +48,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.File
+import kotlin.math.roundToInt
 import pro.d3stiny.lunex.Account
 import pro.d3stiny.lunex.AccountManager
+import pro.d3stiny.lunex.AppPaths
+import pro.d3stiny.lunex.AppSettings
 import pro.d3stiny.lunex.DownloadManager
 import pro.d3stiny.lunex.DownloadTask
 import pro.d3stiny.lunex.Engine
@@ -65,8 +82,25 @@ import pro.d3stiny.lunex.SelectorEntry
 import pro.d3stiny.lunex.buildSelectorEntries
 import pro.d3stiny.lunex.resolveSelection
 
+private val ReadyGreen = Color(0xFF4CD08A)
+private val WarnAmber = Color(0xFFF2B35B)
+
+/** What Java the selected version needs, and which installed major version will run it. */
+private data class JavaInfo(val required: Int, val found: Int?)
+
+private fun javaInfo(entry: SelectorEntry?): JavaInfo? {
+    val id = entry?.versionId ?: return null
+    val dir = File(File(AppPaths.files, "versions"), id)
+    val required = LaunchReadiness.requiredJava(dir, id)
+    return JavaInfo(required, RuntimeManager.check(required).selected?.major)
+}
+
+/**
+ * The landscape home screen. Left: what you are about to play. Right: details and shortcuts.
+ * [onOpen] jumps to another tab.
+ */
 @Composable
-fun HomeScreen() {
+internal fun HomeScreen(onOpen: (Tab) -> Unit = {}) {
     val tasks by DownloadManager.tasks.collectAsState()
     val selection by SelectionStore.selection.collectAsState()
     val accounts by AccountManager.state.collectAsState()
@@ -81,18 +115,85 @@ fun HomeScreen() {
     val readiness = remember(selected, tasks, accounts, runtimes) {
         selected?.let { LaunchReadiness.check(it) }
     }
+    val java = remember(selected, runtimes) { javaInfo(selected) }
+    val settings = remember(game.running) { AppSettings.load() }
+    val downloaded = remember(tasks) { DownloadManager.downloadedVersions().size }
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar(active = accounts.active, onProfile = { showAccounts = true })
-        HomeBody(tasks = tasks, modifier = Modifier.weight(1f))
-        if (game.running || game.message != null) GameStatusCard(game)
-        LaunchBar(
-            entries = entries,
-            selected = selected,
-            readiness = readiness,
-            onSelect = { SelectionStore.select(it) },
-            onLaunch = { outcome = selected?.let { Launcher.tryLaunch(context, it) } },
-        )
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1.15f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HomeHeader()
+            PlayCard(
+                entries = entries,
+                selected = selected,
+                readiness = readiness,
+                java = java,
+                memoryMb = settings.memoryMb,
+                onSelect = { SelectionStore.select(it) },
+                onLaunch = { outcome = selected?.let { Launcher.tryLaunch(context, it) } },
+            )
+            AccountCard(active = accounts.active, onClick = { showAccounts = true })
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (game.running || game.message != null) GameStatusCard(game)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(Modifier.weight(1f), "Version", selected?.versionId ?: "None")
+                StatTile(
+                    Modifier.weight(1f),
+                    "Java",
+                    when {
+                        java == null -> "None"
+                        java.found != null -> "Java ${java.found}"
+                        else -> "Missing"
+                    },
+                )
+                StatTile(Modifier.weight(1f), "Memory", "${settings.memoryMb} MB")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile(
+                    Modifier.weight(1f),
+                    "Versions",
+                    "$downloaded downloaded",
+                    Icons.Filled.Menu,
+                ) { onOpen(Tab.Versions) }
+                ActionTile(
+                    Modifier.weight(1f),
+                    "Controls",
+                    "${(settings.controls.sensitivity * 100).roundToInt()}% sens",
+                    Icons.Filled.Settings,
+                ) { onOpen(Tab.Controls) }
+                ActionTile(
+                    Modifier.weight(1f),
+                    "Settings",
+                    "Memory and more",
+                    Icons.Filled.Build,
+                ) { onOpen(Tab.Settings) }
+            }
+            RuntimeCard()
+            ActivityCard(tasks)
+            EnginesCard()
+            Text(
+                text = remember { NativeBridge.nativeInfo() },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     if (showAccounts) {
@@ -102,21 +203,16 @@ fun HomeScreen() {
 }
 
 @Composable
-private fun TopBar(active: Account?, onProfile: () -> Unit) {
+private fun HomeHeader() {
     val context = LocalContext.current
     val version = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "dev"
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LunexLogo(Modifier.size(36.dp))
-        Spacer(Modifier.width(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LunexLogo(Modifier.size(32.dp))
+        Spacer(Modifier.width(10.dp))
         Column {
             Text(
                 text = "Lunex Launcher",
@@ -130,26 +226,172 @@ private fun TopBar(active: Account?, onProfile: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.weight(1f))
-        ProfileChip(active, onProfile)
     }
 }
 
 @Composable
-private fun ProfileChip(active: Account?, onClick: () -> Unit) {
+private fun PlayCard(
+    entries: List<SelectorEntry>,
+    selected: SelectorEntry?,
+    readiness: Readiness?,
+    java: JavaInfo?,
+    memoryMb: Int,
+    onSelect: (SelectorEntry) -> Unit,
+    onLaunch: () -> Unit,
+) {
+    val ready = readiness?.ready == true
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFF222B5A), Color(0xFF161C38))),
+                RoundedCornerShape(24.dp),
+            )
+            .padding(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                BlockIcon(Modifier.size(60.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Minecraft",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = selected?.engine?.name ?: "No engine",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (selected?.engine?.rustTag == true) RustTag()
+                    }
+                }
+                PlayButton(ready = ready, onClick = onLaunch)
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip(if (java == null) "Java" else "Java ${java.required}")
+                Chip("$memoryMb MB")
+                Chip("64-bit")
+                Chip("GL4ES")
+            }
+            VersionSelector(entries, selected, onSelect)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(if (ready) ReadyGreen else WarnAmber),
+                )
+                Text(
+                    text = if (ready) "Ready" else "Not ready",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (ready) {
+                        selected?.subtitle ?: ""
+                    } else {
+                        readiness?.blockers?.firstOrNull()?.message?.lineSequence()?.first()
+                            ?: "Pick a version"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayButton(ready: Boolean, onClick: () -> Unit) {
+    val colors = if (ready) {
+        ButtonDefaults.buttonColors()
+    } else {
+        ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .height(52.dp)
+            .widthIn(min = 112.dp),
+        shape = CircleShape,
+        colors = colors,
+    ) {
+        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+        Spacer(Modifier.width(6.dp))
+        Text("Play", fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun Chip(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+    )
+}
+
+/** A small grass block, drawn so the launcher needs no image files. */
+@Composable
+private fun BlockIcon(modifier: Modifier) {
+    Canvas(modifier.clip(RoundedCornerShape(12.dp))) {
+        val unit = size.width / 8f
+        val grass = unit * 2.4f
+        drawRect(Color(0xFF8A5A2E))
+        drawRect(Color(0xFF5FAE3D), size = Size(size.width, grass))
+        drawRect(Color(0xFF4A8F2E), topLeft = Offset(unit * 1f, grass - unit * 0.6f), size = Size(unit, unit * 0.6f))
+        drawRect(Color(0xFF4A8F2E), topLeft = Offset(unit * 5f, grass - unit * 0.6f), size = Size(unit * 1.5f, unit * 0.6f))
+        val speck = Color(0xFF6E4524)
+        drawRect(speck, topLeft = Offset(unit * 1.5f, grass + unit * 1.2f), size = Size(unit, unit))
+        drawRect(speck, topLeft = Offset(unit * 5f, grass + unit * 2f), size = Size(unit, unit))
+        drawRect(speck, topLeft = Offset(unit * 3f, grass + unit * 3.4f), size = Size(unit, unit))
+    }
+}
+
+@Composable
+private fun AccountCard(active: Account?, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
@@ -160,121 +402,130 @@ private fun ProfileChip(active: Account?, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = active?.displayName ?: "Add account",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = active?.displayName ?: "Add an account",
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (active != null) active.type.label else "No account",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = if (active != null) active.type.label else "No account yet",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Accounts")
+            Text(
+                text = if (active != null) "Switch" else "Add",
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
 
 @Composable
-private fun HomeBody(tasks: List<DownloadTask>, modifier: Modifier) {
+private fun StatTile(modifier: Modifier, label: String, value: String) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = "An open-source, Rust-powered launcher for Minecraft Java Edition on Android. " +
-                "Pre-alpha: games cannot be launched yet.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            EngineCard(Modifier.weight(1f), EngineCatalog.originalJava)
-            EngineCard(Modifier.weight(1f), EngineCatalog.horizon)
-            InfoCard(
-                modifier = Modifier.weight(1f),
-                title = "Community Rust implementations",
-                origin = "Fan-made · Rust · manifest based",
-                status = "Extensible",
-                note = "No providers installed. Manifests are validated before anything is installed.",
-            )
-        }
-        RuntimeCard()
-        ActivityCard(tasks)
-        Text(
-            text = remember { NativeBridge.nativeInfo() },
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun EngineCard(modifier: Modifier, engine: Engine) {
-    InfoCard(
+private fun ActionTile(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
         modifier = modifier,
-        title = engine.name,
-        origin = engine.origin,
-        status = NativeBridge.statusLabel(engine.status),
-        note = engine.note,
-        rust = engine.rustTag,
-    )
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
-private fun InfoCard(
-    modifier: Modifier,
-    title: String,
-    origin: String,
-    status: String,
-    note: String,
-    rust: Boolean = true,
-) {
+private fun EnginesCard() {
     Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (rust) RustTag()
-            }
             Text(
-                text = origin,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "Engines",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = status.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            EngineLine(EngineCatalog.originalJava)
+            EngineLine(EngineCatalog.horizon)
         }
+    }
+}
+
+@Composable
+private fun EngineLine(engine: Engine) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = engine.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (engine.rustTag) RustTag()
+        Text(
+            text = NativeBridge.statusLabel(engine.status).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -317,32 +568,6 @@ private fun ActivityCard(tasks: List<DownloadTask>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun LaunchBar(
-    entries: List<SelectorEntry>,
-    selected: SelectorEntry?,
-    readiness: Readiness?,
-    onSelect: (SelectorEntry) -> Unit,
-    onLaunch: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(Modifier.weight(1f)) {
-                VersionSelector(entries, selected, onSelect)
-            }
-            LaunchButton(ready = readiness?.ready == true, onClick = onLaunch)
         }
     }
 }
@@ -411,33 +636,6 @@ private fun VersionSelector(
                         onSelect(entry)
                     },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LaunchButton(ready: Boolean, onClick: () -> Unit) {
-    val colors = if (ready) {
-        ButtonDefaults.buttonColors()
-    } else {
-        ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .height(56.dp)
-            .widthIn(min = 160.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = colors,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("LAUNCH", fontWeight = FontWeight.Bold)
-            if (!ready) {
-                Text("Not ready", style = MaterialTheme.typography.labelSmall)
             }
         }
     }

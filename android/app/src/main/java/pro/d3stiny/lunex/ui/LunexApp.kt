@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-private enum class Tab(val label: String, val icon: ImageVector) {
+internal enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
     Versions("Versions", Icons.Filled.Menu),
     Instances("Instances", Icons.Filled.List),
@@ -68,6 +71,8 @@ fun LunexApp() {
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                LunexLogo(Modifier.size(32.dp))
+                Spacer(Modifier.height(8.dp))
                 Tab.entries.forEach { t ->
                     NavigationRailItem(
                         selected = tab == t,
@@ -83,7 +88,7 @@ fun LunexApp() {
                     .fillMaxHeight(),
             ) {
                 when (tab) {
-                    Tab.Home -> HomeScreen()
+                    Tab.Home -> HomeScreen(onOpen = { tab = it })
                     Tab.Versions -> VersionsScreen()
                     Tab.Instances -> InstancesScreen()
                     Tab.Downloads -> DownloadsScreen()
