@@ -1,7 +1,7 @@
 package pro.d3stiny.lunex.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
