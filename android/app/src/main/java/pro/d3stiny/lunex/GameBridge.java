@@ -21,6 +21,9 @@ public final class GameBridge {
 
     /** Sets the renderer environment and loads the bridge in this VM. Safe to call twice. */
     public static synchronized void prepare(Context app) throws Exception {
+        // The game runs in its own process, where the launcher's startup code has not run.
+        // Without this, the saved settings and controls cannot be read and defaults are used.
+        AppPaths.INSTANCE.init(app.getFilesDir());
         if (prepared) return;
         String nativeDir = app.getApplicationInfo().nativeLibraryDir;
         File home = homeDir(app);
