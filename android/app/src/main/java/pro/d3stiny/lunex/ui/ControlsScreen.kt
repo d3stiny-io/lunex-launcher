@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -105,6 +106,17 @@ fun ControlsScreen() {
 
         if (selected != null) {
             Text("Button: ${selected.label}", style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(
+                value = selected.label,
+                onValueChange = {
+                    config = config.withLabel(selected.id, it)
+                    persist()
+                },
+                label = { Text("Text on the button (up to ${ControlsConfig.MAX_LABEL} letters)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("What it presses:", style = MaterialTheme.typography.bodySmall)
             KeyPicker(
                 current = selected.key,
                 onPick = { key ->

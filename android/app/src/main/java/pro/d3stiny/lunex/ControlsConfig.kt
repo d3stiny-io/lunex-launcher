@@ -46,8 +46,8 @@ data class ControlsConfig(
     /** Milliseconds a finger must rest before it holds the left button in the world, 150 to 800. */
     val longPressMs: Int = 350,
     /** Centre of the movement control (joystick or WASD keys), as fractions of the screen. */
-    val joystickX: Float = 0.16f,
-    val joystickY: Float = 0.7f,
+    val joystickX: Float = 0.14f,
+    val joystickY: Float = 0.74f,
     val buttons: List<TouchButton> = defaultButtons(),
 ) {
     /** Moves the movement control or a button by a fraction of the screen, keeping it on screen. */
@@ -71,6 +71,9 @@ data class ControlsConfig(
 
     fun withKey(id: String, key: String): ControlsConfig =
         copy(buttons = buttons.map { if (it.id == id) it.copy(key = key, label = labelFor(key)) else it })
+
+    fun withLabel(id: String, label: String): ControlsConfig =
+        copy(buttons = buttons.map { if (it.id == id) it.copy(label = label.take(MAX_LABEL)) else it })
 
     fun withSize(id: String, size: Float): ControlsConfig =
         copy(buttons = buttons.map { if (it.id == id) it.copy(size = size.coerceIn(0.5f, 2f)) else it })
@@ -124,6 +127,7 @@ data class ControlsConfig(
         const val MOVE_WASD = "wasd"
         const val MOVE_NONE = "none"
         const val MAX_BUTTONS = 24
+        const val MAX_LABEL = 8
 
         const val FILL_WHITE = "white"
         const val FILL_YELLOW = "yellow"
@@ -222,20 +226,17 @@ data class ControlsConfig(
             else -> 0xFF000000.toInt()
         }
 
+        /**
+         * The simple layout from the reference screenshots: ESC top-left, the joystick bottom-left,
+         * PRI and SEC beside it, JUMP and SNEAK on the right and INV at the bottom.
+         */
         fun defaultButtons(): List<TouchButton> = listOf(
-            TouchButton("pri", "PRI", "MOUSE_LEFT", 0.10f, 0.22f),
-            TouchButton("sec", "SEC", "MOUSE_RIGHT", 0.20f, 0.22f),
-            TouchButton("f3", "F3", "F3", 0.36f, 0.06f),
-            TouchButton("f5", "F5", "F5", 0.46f, 0.06f),
-            TouchButton("chat", "T", "T", 0.56f, 0.06f),
-            TouchButton("tab", "TAB", "TAB", 0.66f, 0.06f),
-            TouchButton("esc", "ESC", "ESC", 0.84f, 0.08f),
-            TouchButton("mid", "MID", "MOUSE_MIDDLE", 0.92f, 0.22f),
-            TouchButton("jump", "JUMP", "SPACE", 0.84f, 0.38f),
-            TouchButton("sneak", "SNEAK", "SHIFT", 0.90f, 0.84f),
-            TouchButton("inv", "INV", "E", 0.66f, 0.90f),
-            TouchButton("cmd", "/", "/", 0.58f, 0.62f),
-            TouchButton("drop", "Q", "Q", 0.76f, 0.62f),
+            TouchButton("esc", "ESC", "ESC", 0.07f, 0.12f),
+            TouchButton("sec", "SEC", "MOUSE_RIGHT", 0.26f, 0.52f),
+            TouchButton("pri", "PRI", "MOUSE_LEFT", 0.34f, 0.74f),
+            TouchButton("jump", "JUMP", "SPACE", 0.86f, 0.50f),
+            TouchButton("sneak", "SNEAK", "SHIFT", 0.92f, 0.74f),
+            TouchButton("inv", "INV", "E", 0.78f, 0.88f),
         )
 
         fun fromJson(o: JSONObject?): ControlsConfig {
