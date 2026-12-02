@@ -71,7 +71,7 @@ fun LunexApp() {
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LunexLogo(Modifier.size(32.dp))
+                RailMark(Modifier.size(36.dp))
                 Spacer(Modifier.height(8.dp))
                 Tab.entries.forEach { t ->
                     NavigationRailItem(

@@ -1,6 +1,7 @@
 package pro.d3stiny.lunex.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +69,24 @@ fun SettingsScreen() {
             valueRange = MEMORY_MIN_MB.toFloat()..MEMORY_MAX_MB.toFloat(),
             steps = (MEMORY_MAX_MB - MEMORY_MIN_MB) / MEMORY_STEP_MB - 1,
         )
+
+        Text("Game picture", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "How many lines the game draws. Lower is faster and blurrier. Higher is sharper but slower.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AppSettings.GAME_HEIGHTS.forEach { h ->
+                FilterChip(
+                    selected = settings.gameHeight == h,
+                    onClick = { update(settings.copy(gameHeight = h)) },
+                    label = { Text("${h}p") },
+                )
+            }
+        }
 
         Text("Testing", style = MaterialTheme.typography.titleMedium)
         Row(

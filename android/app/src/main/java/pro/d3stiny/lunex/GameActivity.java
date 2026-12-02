@@ -42,13 +42,8 @@ public class GameActivity extends Activity
     private static final int RELEASE = 0;
     private static final int REPEAT = 2;
 
-    private static final long LONG_PRESS_MS = 350;
     /** Mouse movement per pixel of finger movement, before the sensitivity setting. */
     private static final float MOUSE_SPEED = 1.4f;
-    /** Joystick dead zone, as a fraction of its radius. */
-    private static final float DEAD_ZONE = 0.25f;
-    private static final float BASE_BUTTON_DP = 52f;
-    private static final float BASE_MOVE_DP = 120f;
     private static final String[] MOVE_KEYS = {"W", "A", "S", "D"};
 
     private ControlsConfig config;
@@ -337,7 +332,7 @@ public class GameActivity extends Activity
                         holding = true;
                         mouse(MOUSE_LEFT, PRESS);
                     } else {
-                        postDelayed(longPress, LONG_PRESS_MS);
+                        postDelayed(longPress, config.getLongPressMs());
                     }
                     return true;
                 case MotionEvent.ACTION_MOVE: {
@@ -348,6 +343,7 @@ public class GameActivity extends Activity
                     if (!moved && Math.hypot(x - downX, y - downY) > slop) moved = true;
                     float sx = gameW / (float) Math.max(1, getWidth()) * config.getSensitivity() * MOUSE_SPEED;
                     float sy = gameH / (float) Math.max(1, getHeight()) * config.getSensitivity() * MOUSE_SPEED;
+                    if (grabbing && config.getInvertLook()) sy = -sy;
                     moveCursorBy((x - lastX) * sx, (y - lastY) * sy);
                     lastX = x;
                     lastY = y;
@@ -363,7 +359,7 @@ public class GameActivity extends Activity
                     removeCallbacks(longPress);
                     if (holding) {
                         mouse(MOUSE_LEFT, RELEASE);
-                    } else if (!moved && e.getEventTime() - downTime < LONG_PRESS_MS) {
+                    } else if (!moved && e.getEventTime() - downTime < config.getLongPressMs()) {
                         mouse(MOUSE_LEFT, PRESS);
                         mouse(MOUSE_LEFT, RELEASE);
                     }
@@ -385,19 +381,17 @@ public class GameActivity extends Activity
 
         CursorView(Context context) {
             super(context);
-            float u = 1.7f * density;
-            arrow.moveTo(0f, 0f);
-            arrow.lineTo(0f, 16.5f * u);
-            arrow.lineTo(4.2f * u, 12.6f * u);
-            arrow.lineTo(7.2f * u, 19.5f * u);
-            arrow.lineTo(9.7f * u, 18.4f * u);
-            arrow.lineTo(6.8f * u, 11.8f * u);
-            arrow.lineTo(12f * u, 11.8f * u);
+            float[] p = ControlsConfig.CURSOR_POINTS;
+            float u = ControlsConfig.CURSOR_UNIT_DP * density;
+            arrow.moveTo(p[0] * u, p[1] * u);
+            for (int i = 2; i < p.length; i += 2) {
+                arrow.lineTo(p[i] * u, p[i + 1] * u);
+            }
             arrow.close();
             fill.setStyle(Paint.Style.FILL);
-            fill.setColor(Color.WHITE);
+            fill.setColor(ControlsConfig.cursorFillArgb(config.getCursorFill()));
             outline.setStyle(Paint.Style.STROKE);
-            outline.setColor(Color.BLACK);
+            outline.setColor(ControlsConfig.cursorOutlineArgb(config.getCursorOutline()));
             outline.setStrokeJoin(Paint.Join.ROUND);
         }
 
@@ -408,9 +402,11 @@ public class GameActivity extends Activity
             canvas.save();
             canvas.translate(cursorX * getWidth() / gameW, cursorY * getHeight() / gameH);
             canvas.scale(k, k);
-            outline.setStrokeWidth(1.5f * density / k);
             canvas.drawPath(arrow, fill);
-            canvas.drawPath(arrow, outline);
+            if (outline.getColor() != 0) {
+                outline.setStrokeWidth(ControlsConfig.STROKE_DP * density / k);
+                canvas.drawPath(arrow, outline);
+            }
             canvas.restore();
         }
     }
@@ -418,7 +414,7 @@ public class GameActivity extends Activity
     // On-screen controls, from the saved layout.
 
     private int buttonPx() {
-        return Math.round(BASE_BUTTON_DP * density * config.getButtonScale());
+        return Math.round(ControlsConfig.BUTTON_DP * density * config.getButtonScale());
     }
 
     private void addControls() {
@@ -431,7 +427,8 @@ public class GameActivity extends Activity
         }
         String move = config.getMovement();
         if (ControlsConfig.MOVE_JOYSTICK.equals(move)) {
-            int px = Math.round(BASE_MOVE_DP * density * config.getButtonScale());
+            int px = Math.round(ControlsConfig.JOYSTICK_DP * density * config.getButtonScale()
+                    * config.getJoystickScale());
             JoystickView stick = new JoystickView(this);
             root.addView(stick, new FrameLayout.LayoutParams(px, px));
             placed.add(new Placed(stick, config.getJoystickX(), config.getJoystickY(), 0, 0, px));
@@ -471,16 +468,23 @@ public class GameActivity extends Activity
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(12f);
+        b.setTextColor(ControlsConfig.textArgb(config.getButtonTheme()));
+        b.setTextSize(ControlsConfig.BUTTON_TEXT_SP);
         b.setPadding(0, 0, 0, 0);
-        b.setAlpha(0.6f);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(0x66000000);
-        shape.setStroke((int) (1.5f * density), 0xCCFFFFFF);
-        shape.setCornerRadius(10f * density);
-        b.setBackground(shape);
+        b.setAlpha(config.getButtonOpacity());
+        b.setBackground(buttonShape());
         return b;
+    }
+
+    /** The rounded box every on-screen button is drawn with. Matches the Controls screen. */
+    private GradientDrawable buttonShape() {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(ControlsConfig.fillArgb(config.getButtonTheme()));
+        shape.setStroke(
+                Math.round(ControlsConfig.STROKE_DP * density),
+                ControlsConfig.strokeArgb(config.getButtonTheme()));
+        shape.setCornerRadius(ControlsConfig.BUTTON_CORNER_DP * density);
+        return shape;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -491,7 +495,7 @@ public class GameActivity extends Activity
                 v.setAlpha(1f);
                 sendKey(key, true);
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                v.setAlpha(0.6f);
+                v.setAlpha(config.getButtonOpacity());
                 sendKey(key, false);
             }
             return true;
@@ -504,6 +508,7 @@ public class GameActivity extends Activity
      */
     private final class JoystickView extends View {
         private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int activeId = -1;
         private float knobX;
@@ -511,18 +516,24 @@ public class GameActivity extends Activity
 
         JoystickView(Context context) {
             super(context);
-            base.setColor(0x66000000);
+            String theme = config.getButtonTheme();
+            base.setColor(ControlsConfig.fillArgb(theme));
             base.setStyle(Paint.Style.FILL);
-            knob.setColor(0xCCFFFFFF);
+            ring.setColor(ControlsConfig.strokeArgb(theme));
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(ControlsConfig.STROKE_DP * density);
+            knob.setColor(ControlsConfig.strokeArgb(theme));
             knob.setStyle(Paint.Style.FILL);
+            setAlpha(config.getButtonOpacity());
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() / 2f;
             float cy = getHeight() / 2f;
-            float r = getWidth() / 2f;
+            float r = getWidth() / 2f - ring.getStrokeWidth();
             canvas.drawCircle(cx, cy, r, base);
+            canvas.drawCircle(cx, cy, r, ring);
             canvas.drawCircle(cx + knobX * r * 0.6f, cy + knobY * r * 0.6f, r * 0.35f, knob);
         }
 
@@ -564,6 +575,7 @@ public class GameActivity extends Activity
             float r = getWidth() / 2f;
             float dx = (x - r) / r;
             float dy = (y - r) / r;
+            float dz = config.getDeadZone();
             float len = (float) Math.hypot(dx, dy);
             if (len > 1f) {
                 dx /= len;
@@ -572,10 +584,10 @@ public class GameActivity extends Activity
             knobX = dx;
             knobY = dy;
             Set<String> want = new HashSet<>();
-            if (dy < -DEAD_ZONE) want.add("W");
-            if (dy > DEAD_ZONE) want.add("S");
-            if (dx < -DEAD_ZONE) want.add("A");
-            if (dx > DEAD_ZONE) want.add("D");
+            if (dy < -dz) want.add("W");
+            if (dy > dz) want.add("S");
+            if (dx < -dz) want.add("A");
+            if (dx > dz) want.add("D");
             setPressed(want);
             invalidate();
         }

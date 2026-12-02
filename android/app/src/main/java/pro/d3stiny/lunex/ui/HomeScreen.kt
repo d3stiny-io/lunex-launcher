@@ -175,13 +175,13 @@ internal fun HomeScreen(onOpen: (Tab) -> Unit = {}) {
                 ActionTile(
                     Modifier.weight(1f),
                     "Controls",
-                    "${(settings.controls.sensitivity * 100).roundToInt()}% sens",
+                    "Mouse ${(settings.controls.sensitivity * 100).roundToInt()}%",
                     Icons.Filled.Settings,
                 ) { onOpen(Tab.Controls) }
                 ActionTile(
                     Modifier.weight(1f),
                     "Settings",
-                    "Memory and more",
+                    "Memory and size",
                     Icons.Filled.Build,
                 ) { onOpen(Tab.Settings) }
             }
@@ -211,7 +211,7 @@ private fun HomeHeader() {
         }.getOrNull() ?: "dev"
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        LunexLogo(Modifier.size(32.dp))
+        RailMark(Modifier.size(32.dp))
         Spacer(Modifier.width(10.dp))
         Column {
             Text(

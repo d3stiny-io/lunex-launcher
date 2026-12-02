@@ -14,9 +14,6 @@ import java.util.concurrent.TimeUnit;
  * loads it is treated as the Android VM. The game's JVM loads it second.
  */
 public final class GameBridge {
-    /** The game renders at most this tall and is scaled up to the screen. */
-    private static final int MAX_GAME_HEIGHT = 480;
-
     private static final CountDownLatch WINDOW = new CountDownLatch(1);
     private static boolean prepared;
 
@@ -56,14 +53,15 @@ public final class GameBridge {
         return new File(app.getFilesDir(), "game-home");
     }
 
-    /** The game's own resolution: the screen, capped in height, landscape. */
+    /** The game's own resolution: the screen, capped in height by the Settings screen, landscape. */
     public static int[] gameSize(Context context) {
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int maxHeight = AppSettings.INSTANCE.load().getGameHeight();
         int w = Math.max(dm.widthPixels, dm.heightPixels);
         int h = Math.min(dm.widthPixels, dm.heightPixels);
-        if (h > MAX_GAME_HEIGHT) {
-            w = Math.round(w * (MAX_GAME_HEIGHT / (float) h));
-            h = MAX_GAME_HEIGHT;
+        if (h > maxHeight) {
+            w = Math.round(w * (maxHeight / (float) h));
+            h = maxHeight;
         }
         return new int[] {w & ~1, h & ~1};
     }
