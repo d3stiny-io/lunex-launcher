@@ -59,6 +59,10 @@ public class GameActivity extends Activity
 
     /** Controls that sit on the screen, with their centres as fractions of the screen. */
     private final List<Placed> placed = new ArrayList<>();
+    /** Every on-screen control that was added, so they can be removed when the layout changes. */
+    private final List<View> controlViews = new ArrayList<>();
+    /** The layout the controls were built from, as JSON. Used to notice edits made in the launcher. */
+    private String appliedLayout = "";
 
     private static final class Placed {
         final View view;
@@ -112,7 +116,7 @@ public class GameActivity extends Activity
         root.addView(new TouchPad(this), match());
         cursorView = new CursorView(this);
         root.addView(cursorView, match());
-        addControls();
+        buildControls();
 
         status = new TextView(this);
         status.setText("Starting Minecraft...\nThis can take a few minutes.");
@@ -127,6 +131,35 @@ public class GameActivity extends Activity
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeControls());
         setContentView(root);
         CallbackBridge.setGrabListener(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshControls();
+    }
+
+    /**
+     * Rebuilds the on-screen controls when the layout was changed in the launcher's Controls
+     * screen while the game was running. Nothing changes if the layout is the same.
+     */
+    private void refreshControls() {
+        if (root == null || config == null) return;
+        ControlsConfig latest;
+        try {
+            latest = AppSettings.INSTANCE.load().getControls();
+        } catch (Throwable t) {
+            return;
+        }
+        if (latest.toJson().toString().equals(appliedLayout)) return;
+        releaseHeldKeys();
+        config = latest;
+        for (View v : controlViews) root.removeView(v);
+        controlViews.clear();
+        placed.clear();
+        buildControls();
+        placeControls();
+        cursorView.invalidate();
     }
 
     private void showError(String message) {
@@ -398,6 +431,9 @@ public class GameActivity extends Activity
         @Override
         protected void onDraw(Canvas canvas) {
             if (grabbing || gameW == 0) return;
+            // Read here, not when the view is made, so changes in the launcher show up at once.
+            fill.setColor(ControlsConfig.cursorFillArgb(config.getCursorFill()));
+            outline.setColor(ControlsConfig.cursorOutlineArgb(config.getCursorOutline()));
             float k = config.getCursorScale();
             canvas.save();
             canvas.translate(cursorX * getWidth() / gameW, cursorY * getHeight() / gameH);
@@ -417,12 +453,12 @@ public class GameActivity extends Activity
         return Math.round(ControlsConfig.BUTTON_DP * density * config.getButtonScale());
     }
 
-    private void addControls() {
+    private void buildControls() {
         for (TouchButton b : config.getButtons()) {
             int px = Math.round(buttonPx() * b.getSize());
             Button view = makeButton(b.getLabel(), px);
             wireKey(view, b.getKey());
-            root.addView(view, new FrameLayout.LayoutParams(px, px));
+            addControl(view, px);
             placed.add(new Placed(view, b.getX(), b.getY(), 0, 0, px));
         }
         String move = config.getMovement();
@@ -430,7 +466,7 @@ public class GameActivity extends Activity
             int px = Math.round(ControlsConfig.JOYSTICK_DP * density * config.getButtonScale()
                     * config.getJoystickScale());
             JoystickView stick = new JoystickView(this);
-            root.addView(stick, new FrameLayout.LayoutParams(px, px));
+            addControl(stick, px);
             placed.add(new Placed(stick, config.getJoystickX(), config.getJoystickY(), 0, 0, px));
         } else if (ControlsConfig.MOVE_WASD.equals(move)) {
             // Four keys around the movement centre. Each is a normal key button.
@@ -440,13 +476,19 @@ public class GameActivity extends Activity
             addWasd("S", 0, 1, px);
             addWasd("D", 1, 0, px);
         }
+        appliedLayout = config.toJson().toString();
+    }
+
+    private void addControl(View view, int px) {
+        root.addView(view, new FrameLayout.LayoutParams(px, px));
+        controlViews.add(view);
     }
 
     private void addWasd(String key, int dx, int dy, int px) {
         // Each key sits one button-width from the centre, so the four keys form a cross.
         Button view = makeButton(key, px);
         wireKey(view, key);
-        root.addView(view, new FrameLayout.LayoutParams(px, px));
+        addControl(view, px);
         float step = px * 1.05f;
         placed.add(new Placed(view, config.getJoystickX(), config.getJoystickY(), dx * step, dy * step, px));
     }
