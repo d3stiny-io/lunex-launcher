@@ -21,38 +21,37 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.kdt.pojavlaunch.utils.JREUtils;
 import org.lwjgl.glfw.CallbackBridge;
 
 /**
  * The game window. It runs in the `:game` process next to the JVM, so the surface it creates
- * reaches the native GL bridge directly. Touch input becomes mouse and key events.
+ * reaches the native GL bridge directly. Touch input becomes mouse and key events, using the
+ * layout the player saved on the Controls screen.
  */
 public class GameActivity extends Activity
         implements SurfaceHolder.Callback, CallbackBridge.GrabListener {
-    // GLFW key codes.
-    private static final int KEY_SPACE = 32;
-    private static final int KEY_ESCAPE = 256;
-    private static final int KEY_ENTER = 257;
-    private static final int KEY_TAB = 258;
-    private static final int KEY_BACKSPACE = 259;
-    private static final int KEY_RIGHT = 262;
-    private static final int KEY_LEFT = 263;
-    private static final int KEY_DOWN = 264;
-    private static final int KEY_UP = 265;
-    private static final int KEY_LEFT_SHIFT = 340;
-    private static final int KEY_LEFT_CONTROL = 341;
-    private static final int KEY_LEFT_ALT = 342;
-
     private static final int MOUSE_LEFT = 0;
     private static final int MOUSE_RIGHT = 1;
+    private static final int MOUSE_MIDDLE = 2;
     private static final int PRESS = 1;
     private static final int RELEASE = 0;
     private static final int REPEAT = 2;
 
     private static final long LONG_PRESS_MS = 350;
-    private static final float LOOK_SPEED = 1.4f;
+    /** Mouse movement per pixel of finger movement, before the sensitivity setting. */
+    private static final float MOUSE_SPEED = 1.4f;
+    /** Joystick dead zone, as a fraction of its radius. */
+    private static final float DEAD_ZONE = 0.25f;
+    private static final float BASE_BUTTON_DP = 52f;
+    private static final float BASE_MOVE_DP = 120f;
+    private static final String[] MOVE_KEYS = {"W", "A", "S", "D"};
 
+    private ControlsConfig config;
     private int gameW;
     private int gameH;
     private float cursorX;
@@ -61,7 +60,29 @@ public class GameActivity extends Activity
     private float density;
     private CursorView cursorView;
     private TextView status;
-    private boolean sneakOn;
+    private FrameLayout root;
+
+    /** Controls that sit on the screen, with their centres as fractions of the screen. */
+    private final List<Placed> placed = new ArrayList<>();
+
+    private static final class Placed {
+        final View view;
+        final float fx;
+        final float fy;
+        /** Offset from the centre in pixels, used by the WASD keys around the movement centre. */
+        final float ox;
+        final float oy;
+        final int sizePx;
+
+        Placed(View view, float fx, float fy, float ox, float oy, int sizePx) {
+            this.view = view;
+            this.fx = fx;
+            this.fy = fy;
+            this.ox = ox;
+            this.oy = oy;
+            this.sizePx = sizePx;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,13 +97,14 @@ public class GameActivity extends Activity
             showError("Could not start the game window: " + t);
             return;
         }
+        config = AppSettings.INSTANCE.load().getControls();
         int[] size = GameBridge.gameSize(this);
         gameW = size[0];
         gameH = size[1];
         cursorX = gameW / 2f;
         cursorY = gameH / 2f;
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         root.setMotionEventSplittingEnabled(true);
 
@@ -95,7 +117,7 @@ public class GameActivity extends Activity
         root.addView(new TouchPad(this), match());
         cursorView = new CursorView(this);
         root.addView(cursorView, match());
-        addControls(root);
+        addControls();
 
         status = new TextView(this);
         status.setText("Starting Minecraft...\nThis can take a few minutes.");
@@ -107,6 +129,7 @@ public class GameActivity extends Activity
         sp.gravity = Gravity.CENTER;
         root.addView(status, sp);
 
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeControls());
         setContentView(root);
         CallbackBridge.setGrabListener(this);
     }
@@ -128,6 +151,7 @@ public class GameActivity extends Activity
     @Override
     protected void onDestroy() {
         CallbackBridge.setGrabListener(null);
+        releaseHeldKeys();
         super.onDestroy();
     }
 
@@ -172,9 +196,7 @@ public class GameActivity extends Activity
     public void onGrabStateChanged(boolean isGrabbing) {
         runOnUiThread(() -> {
             grabbing = isGrabbing;
-            cursorX = gameW / 2f;
-            cursorY = gameH / 2f;
-            CallbackBridge.nativeSendCursorPos(cursorX, cursorY);
+            if (isGrabbing) releaseHeldKeys();
             hideStatus();
             cursorView.invalidate();
         });
@@ -184,22 +206,94 @@ public class GameActivity extends Activity
         if (status != null && status.getVisibility() != View.GONE) status.setVisibility(View.GONE);
     }
 
-    // Sending input
+    // Pointer. The pointer moves by the distance the finger moves, never jumps to it.
 
-    private static void key(int key, int action) {
-        CallbackBridge.nativeSendKey(key, 0, action, 0);
+    private void moveCursorBy(float dx, float dy) {
+        cursorX += dx;
+        cursorY += dy;
+        if (!grabbing) {
+            // In menus the pointer stays on the screen. In the world it is free so looking is not capped.
+            cursorX = clamp(cursorX, 0, gameW);
+            cursorY = clamp(cursorY, 0, gameH);
+        }
+        CallbackBridge.nativeSendCursorPos(cursorX, cursorY);
+        cursorView.invalidate();
     }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    // Sending input
 
     private static void mouse(int button, int action) {
         CallbackBridge.nativeSendMouseButton(button, action, 0);
     }
 
-    // Touch pad: the whole screen under the buttons.
+    /** Keys held down by the on-screen controls, so they can be released together. */
+    private final Set<String> held = new HashSet<>();
+
+    /** Presses or releases one configured key. Mouse and scroll actions are handled here too. */
+    private void sendKey(String key, boolean down) {
+        int action = down ? PRESS : RELEASE;
+        switch (key) {
+            case "MOUSE_LEFT": mouse(MOUSE_LEFT, action); return;
+            case "MOUSE_RIGHT": mouse(MOUSE_RIGHT, action); return;
+            case "MOUSE_MIDDLE": mouse(MOUSE_MIDDLE, action); return;
+            case "SCROLL_UP":
+                if (down) CallbackBridge.nativeSendScroll(0.0, 1.0);
+                return;
+            case "SCROLL_DOWN":
+                if (down) CallbackBridge.nativeSendScroll(0.0, -1.0);
+                return;
+            default:
+                break;
+        }
+        int code = keyCode(key);
+        if (code < 0) return;
+        if (down) held.add(key); else held.remove(key);
+        CallbackBridge.nativeSendKey(code, 0, action, 0);
+    }
+
+    private void releaseHeldKeys() {
+        for (String key : new ArrayList<>(held)) sendKey(key, false);
+        held.clear();
+    }
+
+    /** GLFW key code for a key name from ControlsConfig.KEYS, or -1. */
+    static int keyCode(String key) {
+        switch (key) {
+            case "SPACE": return 32;
+            case "/": return 47;
+            case "ESC": return 256;
+            case "ENTER": return 257;
+            case "TAB": return 258;
+            case "BACKSPACE": return 259;
+            case "SHIFT": return 340;
+            case "CTRL": return 341;
+            case "ALT": return 342;
+            default: break;
+        }
+        if (key.length() == 1) {
+            char c = key.charAt(0);
+            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) return c;
+        }
+        if (key.length() >= 2 && key.charAt(0) == 'F') {
+            try {
+                return 289 + Integer.parseInt(key.substring(1));
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    // Touch pad: the whole screen under the controls.
 
     /**
-     * In menus the cursor sits under the finger, and holding the finger down holds the left
-     * button, so buttons, sliders and inventory drags work. In the world, dragging looks
-     * around, a tap is a click and a long press holds the left button to mine.
+     * Dragging moves the pointer by the finger's distance, scaled by the mouse speed. A tap clicks
+     * where the pointer is. In menus holding the finger holds the left button, so sliders and
+     * inventory drags work. In the world a long press holds the left button to mine.
      */
     private final class TouchPad extends View {
         private int activeId = -1;
@@ -210,10 +304,9 @@ public class GameActivity extends Activity
         private long downTime;
         private boolean moved;
         private boolean holding;
-        private boolean menuMode;
         private final int slop;
         private final Runnable longPress = () -> {
-            if (activeId != -1 && !moved && !menuMode) {
+            if (activeId != -1 && !moved && grabbing) {
                 holding = true;
                 mouse(MOUSE_LEFT, PRESS);
             }
@@ -222,13 +315,6 @@ public class GameActivity extends Activity
         TouchPad(Context context) {
             super(context);
             slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        }
-
-        private void moveCursorToFinger(float x, float y) {
-            cursorX = clamp(x * gameW / Math.max(1, getWidth()), 0, gameW);
-            cursorY = clamp(y * gameH / Math.max(1, getHeight()), 0, gameH);
-            CallbackBridge.nativeSendCursorPos(cursorX, cursorY);
-            cursorView.invalidate();
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -246,9 +332,9 @@ public class GameActivity extends Activity
                     downTime = e.getEventTime();
                     moved = false;
                     holding = false;
-                    menuMode = !grabbing;
-                    if (menuMode) {
-                        moveCursorToFinger(lastX, lastY);
+                    if (!grabbing) {
+                        // In menus, pressing now means a drag moves items and a tap clicks.
+                        holding = true;
                         mouse(MOUSE_LEFT, PRESS);
                     } else {
                         postDelayed(longPress, LONG_PRESS_MS);
@@ -260,15 +346,9 @@ public class GameActivity extends Activity
                     float x = e.getX(i);
                     float y = e.getY(i);
                     if (!moved && Math.hypot(x - downX, y - downY) > slop) moved = true;
-                    if (menuMode) {
-                        moveCursorToFinger(x, y);
-                    } else {
-                        float sx = gameW / (float) Math.max(1, getWidth());
-                        float sy = gameH / (float) Math.max(1, getHeight());
-                        cursorX += (x - lastX) * sx * LOOK_SPEED;
-                        cursorY += (y - lastY) * sy * LOOK_SPEED;
-                        CallbackBridge.nativeSendCursorPos(cursorX, cursorY);
-                    }
+                    float sx = gameW / (float) Math.max(1, getWidth()) * config.getSensitivity() * MOUSE_SPEED;
+                    float sy = gameH / (float) Math.max(1, getHeight()) * config.getSensitivity() * MOUSE_SPEED;
+                    moveCursorBy((x - lastX) * sx, (y - lastY) * sy);
                     lastX = x;
                     lastY = y;
                     return true;
@@ -281,9 +361,7 @@ public class GameActivity extends Activity
                         return true;
                     }
                     removeCallbacks(longPress);
-                    if (menuMode) {
-                        mouse(MOUSE_LEFT, RELEASE);
-                    } else if (holding) {
+                    if (holding) {
                         mouse(MOUSE_LEFT, RELEASE);
                     } else if (!moved && e.getEventTime() - downTime < LONG_PRESS_MS) {
                         mouse(MOUSE_LEFT, PRESS);
@@ -298,11 +376,7 @@ public class GameActivity extends Activity
         }
     }
 
-    private static float clamp(float v, float lo, float hi) {
-        return Math.max(lo, Math.min(hi, v));
-    }
-
-    // Mouse pointer: white fill with a black outline.
+    // Mouse pointer. Its size comes from the Controls screen.
 
     private final class CursorView extends View {
         private final Path arrow = new Path();
@@ -324,60 +398,76 @@ public class GameActivity extends Activity
             fill.setColor(Color.WHITE);
             outline.setStyle(Paint.Style.STROKE);
             outline.setColor(Color.BLACK);
-            outline.setStrokeWidth(1.5f * density);
             outline.setStrokeJoin(Paint.Join.ROUND);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             if (grabbing || gameW == 0) return;
+            float k = config.getCursorScale();
             canvas.save();
             canvas.translate(cursorX * getWidth() / gameW, cursorY * getHeight() / gameH);
+            canvas.scale(k, k);
+            outline.setStrokeWidth(1.5f * density / k);
             canvas.drawPath(arrow, fill);
             canvas.drawPath(arrow, outline);
             canvas.restore();
         }
     }
 
-    // On-screen buttons
+    // On-screen controls, from the saved layout.
 
-    private void addControls(FrameLayout root) {
-        int s = (int) (52 * density);
-        int m = (int) (12 * density);
-
-        // Movement cross, bottom left. The middle button toggles sneaking.
-        addKeyButton(root, "W", 'W', s, Gravity.BOTTOM | Gravity.LEFT, m + s, m + 2 * s);
-        addKeyButton(root, "A", 'A', s, Gravity.BOTTOM | Gravity.LEFT, m, m + s);
-        addKeyButton(root, "S", 'S', s, Gravity.BOTTOM | Gravity.LEFT, m + s, m);
-        addKeyButton(root, "D", 'D', s, Gravity.BOTTOM | Gravity.LEFT, m + 2 * s, m + s);
-        Button sneak = makeButton("Sneak", s);
-        sneak.setOnTouchListener((v, ev) -> {
-            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                sneakOn = !sneakOn;
-                key(KEY_LEFT_SHIFT, sneakOn ? PRESS : RELEASE);
-                v.setAlpha(sneakOn ? 1f : 0.6f);
-            }
-            return true;
-        });
-        place(root, sneak, s, Gravity.BOTTOM | Gravity.LEFT, m + s, m + s);
-
-        // Actions, bottom right.
-        addKeyButton(root, "Jump", KEY_SPACE, s, Gravity.BOTTOM | Gravity.RIGHT, m, m + s);
-        addMouseButton(root, "Use", MOUSE_RIGHT, s, Gravity.BOTTOM | Gravity.RIGHT, m, m);
-        addMouseButton(root, "Hit", MOUSE_LEFT, s, Gravity.BOTTOM | Gravity.RIGHT, m + s, m);
-        addKeyButton(root, "Drop", 'Q', s, Gravity.BOTTOM | Gravity.RIGHT, m + 2 * s, m);
-
-        // Menu keys, top left.
-        addKeyButton(root, "Esc", KEY_ESCAPE, s, Gravity.TOP | Gravity.LEFT, m, m);
-        addKeyButton(root, "Inv", 'E', s, Gravity.TOP | Gravity.LEFT, m + s, m);
-        addKeyButton(root, "Chat", 'T', s, Gravity.TOP | Gravity.LEFT, m + 2 * s, m);
-
-        // Hotbar scrolling, top right.
-        addScrollButton(root, "<", 1.0, s, Gravity.TOP | Gravity.RIGHT, m + s, m);
-        addScrollButton(root, ">", -1.0, s, Gravity.TOP | Gravity.RIGHT, m, m);
+    private int buttonPx() {
+        return Math.round(BASE_BUTTON_DP * density * config.getButtonScale());
     }
 
-    private Button makeButton(String label, int size) {
+    private void addControls() {
+        for (TouchButton b : config.getButtons()) {
+            int px = Math.round(buttonPx() * b.getSize());
+            Button view = makeButton(b.getLabel(), px);
+            wireKey(view, b.getKey());
+            root.addView(view, new FrameLayout.LayoutParams(px, px));
+            placed.add(new Placed(view, b.getX(), b.getY(), 0, 0, px));
+        }
+        String move = config.getMovement();
+        if (ControlsConfig.MOVE_JOYSTICK.equals(move)) {
+            int px = Math.round(BASE_MOVE_DP * density * config.getButtonScale());
+            JoystickView stick = new JoystickView(this);
+            root.addView(stick, new FrameLayout.LayoutParams(px, px));
+            placed.add(new Placed(stick, config.getJoystickX(), config.getJoystickY(), 0, 0, px));
+        } else if (ControlsConfig.MOVE_WASD.equals(move)) {
+            // Four keys around the movement centre. Each is a normal key button.
+            int px = buttonPx();
+            addWasd("W", 0, -1, px);
+            addWasd("A", -1, 0, px);
+            addWasd("S", 0, 1, px);
+            addWasd("D", 1, 0, px);
+        }
+    }
+
+    private void addWasd(String key, int dx, int dy, int px) {
+        // Each key sits one button-width from the centre, so the four keys form a cross.
+        Button view = makeButton(key, px);
+        wireKey(view, key);
+        root.addView(view, new FrameLayout.LayoutParams(px, px));
+        float step = px * 1.05f;
+        placed.add(new Placed(view, config.getJoystickX(), config.getJoystickY(), dx * step, dy * step, px));
+    }
+
+    /** Positions every control. The fractions are of the screen, so they are converted to pixels here. */
+    private void placeControls() {
+        int w = root.getWidth();
+        int h = root.getHeight();
+        if (w == 0 || h == 0) return;
+        for (Placed p : placed) {
+            float cx = p.fx * w + p.ox;
+            float cy = p.fy * h + p.oy;
+            p.view.setX(cx - p.sizePx / 2f);
+            p.view.setY(cy - p.sizePx / 2f);
+        }
+    }
+
+    private Button makeButton(String label, int px) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
@@ -393,63 +483,115 @@ public class GameActivity extends Activity
         return b;
     }
 
-    private void place(FrameLayout root, View v, int size, int gravity, int side, int edge) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size);
-        lp.gravity = gravity;
-        boolean right = (gravity & Gravity.RIGHT) == Gravity.RIGHT;
-        boolean bottom = (gravity & Gravity.BOTTOM) == Gravity.BOTTOM;
-        if (right) lp.rightMargin = side; else lp.leftMargin = side;
-        if (bottom) lp.bottomMargin = edge; else lp.topMargin = edge;
-        root.addView(v, lp);
-    }
-
     @SuppressLint("ClickableViewAccessibility")
-    private void addKeyButton(
-            FrameLayout root, String label, int key, int size, int gravity, int side, int edge) {
-        Button b = makeButton(label, size);
+    private void wireKey(Button b, String key) {
         b.setOnTouchListener((v, ev) -> {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1f);
-                key(key, PRESS);
+                sendKey(key, true);
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(0.6f);
-                key(key, RELEASE);
+                sendKey(key, false);
             }
             return true;
         });
-        place(root, b, size, gravity, side, edge);
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private void addMouseButton(
-            FrameLayout root, String label, int button, int size, int gravity, int side, int edge) {
-        Button b = makeButton(label, size);
-        b.setOnTouchListener((v, ev) -> {
-            int a = ev.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) {
-                v.setAlpha(1f);
-                mouse(button, PRESS);
-            } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                v.setAlpha(0.6f);
-                mouse(button, RELEASE);
-            }
-            return true;
-        });
-        place(root, b, size, gravity, side, edge);
-    }
+    /**
+     * A joystick: drag the knob, and the keys W, A, S, D are held while it is pushed past the dead
+     * zone in each direction. Diagonals hold two keys.
+     */
+    private final class JoystickView extends View {
+        private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int activeId = -1;
+        private float knobX;
+        private float knobY;
 
-    @SuppressLint("ClickableViewAccessibility")
-    private void addScrollButton(
-            FrameLayout root, String label, double amount, int size, int gravity, int side, int edge) {
-        Button b = makeButton(label, size);
-        b.setOnTouchListener((v, ev) -> {
-            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                CallbackBridge.nativeSendScroll(0.0, amount);
+        JoystickView(Context context) {
+            super(context);
+            base.setColor(0x66000000);
+            base.setStyle(Paint.Style.FILL);
+            knob.setColor(0xCCFFFFFF);
+            knob.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float r = getWidth() / 2f;
+            canvas.drawCircle(cx, cy, r, base);
+            canvas.drawCircle(cx + knobX * r * 0.6f, cy + knobY * r * 0.6f, r * 0.35f, knob);
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            int index = e.getActionIndex();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (activeId != -1) return true;
+                    activeId = e.getPointerId(index);
+                    setKnob(e.getX(index), e.getY(index));
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int i = e.findPointerIndex(activeId);
+                    if (i >= 0) setKnob(e.getX(i), e.getY(i));
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_POINTER_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (e.getPointerId(index) != activeId
+                            && e.getActionMasked() != MotionEvent.ACTION_CANCEL) {
+                        return true;
+                    }
+                    activeId = -1;
+                    knobX = 0;
+                    knobY = 0;
+                    setPressed(new HashSet<String>());
+                    invalidate();
+                    return true;
+                default:
+                    return true;
             }
-            return true;
-        });
-        place(root, b, size, gravity, side, edge);
+        }
+
+        private void setKnob(float x, float y) {
+            float r = getWidth() / 2f;
+            float dx = (x - r) / r;
+            float dy = (y - r) / r;
+            float len = (float) Math.hypot(dx, dy);
+            if (len > 1f) {
+                dx /= len;
+                dy /= len;
+            }
+            knobX = dx;
+            knobY = dy;
+            Set<String> want = new HashSet<>();
+            if (dy < -DEAD_ZONE) want.add("W");
+            if (dy > DEAD_ZONE) want.add("S");
+            if (dx < -DEAD_ZONE) want.add("A");
+            if (dx > DEAD_ZONE) want.add("D");
+            setPressed(want);
+            invalidate();
+        }
+
+        /** Presses and releases the movement keys so exactly the wanted ones are held. */
+        private void setPressed(Set<String> want) {
+            for (String k : MOVE_KEYS) {
+                boolean isHeld = held.contains(k);
+                boolean wanted = want.contains(k);
+                if (wanted && !isHeld) {
+                    sendKey(k, true);
+                } else if (!wanted && isHeld) {
+                    sendKey(k, false);
+                }
+            }
+        }
     }
 
     // Hardware keyboard and the back button
@@ -460,7 +602,7 @@ public class GameActivity extends Activity
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
             return super.dispatchKeyEvent(e);
         }
-        int key = code == KeyEvent.KEYCODE_BACK ? KEY_ESCAPE : mapKey(code);
+        int key = code == KeyEvent.KEYCODE_BACK ? 256 : mapKey(code);
         if (key < 0) return super.dispatchKeyEvent(e);
         int action = e.getAction();
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return true;
@@ -485,21 +627,21 @@ public class GameActivity extends Activity
             return '0' + (code - KeyEvent.KEYCODE_0);
         }
         if (code >= KeyEvent.KEYCODE_F1 && code <= KeyEvent.KEYCODE_F12) {
-            return 290 + (code - KeyEvent.KEYCODE_F1);
+            return 289 + (code - KeyEvent.KEYCODE_F1 + 1);
         }
         switch (code) {
-            case KeyEvent.KEYCODE_SPACE: return KEY_SPACE;
-            case KeyEvent.KEYCODE_ENTER: return KEY_ENTER;
-            case KeyEvent.KEYCODE_ESCAPE: return KEY_ESCAPE;
-            case KeyEvent.KEYCODE_TAB: return KEY_TAB;
-            case KeyEvent.KEYCODE_DEL: return KEY_BACKSPACE;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return KEY_RIGHT;
-            case KeyEvent.KEYCODE_DPAD_LEFT: return KEY_LEFT;
-            case KeyEvent.KEYCODE_DPAD_DOWN: return KEY_DOWN;
-            case KeyEvent.KEYCODE_DPAD_UP: return KEY_UP;
-            case KeyEvent.KEYCODE_SHIFT_LEFT: return KEY_LEFT_SHIFT;
-            case KeyEvent.KEYCODE_CTRL_LEFT: return KEY_LEFT_CONTROL;
-            case KeyEvent.KEYCODE_ALT_LEFT: return KEY_LEFT_ALT;
+            case KeyEvent.KEYCODE_SPACE: return 32;
+            case KeyEvent.KEYCODE_ENTER: return 257;
+            case KeyEvent.KEYCODE_ESCAPE: return 256;
+            case KeyEvent.KEYCODE_TAB: return 258;
+            case KeyEvent.KEYCODE_DEL: return 259;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return 262;
+            case KeyEvent.KEYCODE_DPAD_LEFT: return 263;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 264;
+            case KeyEvent.KEYCODE_DPAD_UP: return 265;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return 340;
+            case KeyEvent.KEYCODE_CTRL_LEFT: return 341;
+            case KeyEvent.KEYCODE_ALT_LEFT: return 342;
             default: return -1;
         }
     }

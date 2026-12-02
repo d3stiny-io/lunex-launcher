@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,19 +47,23 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import pro.d3stiny.lunex.AppSettings
 import pro.d3stiny.lunex.ControlsConfig
+import pro.d3stiny.lunex.TouchButton
 
 private const val BUTTON_DP = 52f
-private const val JOYSTICK_DP = 120f
-private const val LAYOUT_DP = 260f
+private const val MOVE_DP = 120f
+private const val LAYOUT_DP = 280f
 
 @Composable
 fun ControlsScreen() {
     var config by remember { mutableStateOf(AppSettings.load().controls) }
     var selectedId by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
 
     fun persist() {
         AppSettings.save(AppSettings.load().copy(controls = config))
     }
+
+    val selected = config.buttons.firstOrNull { it.id == selectedId }
 
     Column(
         modifier = Modifier
@@ -71,8 +74,8 @@ fun ControlsScreen() {
     ) {
         Text("Controls", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Drag a button or the joystick to move it. Tap a button to choose the key it presses. " +
-                "Changes are saved as you make them.",
+            "Drag a button or the movement control to place it. Tap a button to change what it " +
+                "presses or its size. Changes are saved as you make them.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -85,14 +88,84 @@ fun ControlsScreen() {
             onDragEnd = { persist() },
         )
 
-        val selected = config.buttons.firstOrNull { it.id == selectedId }
+        Text("Movement", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                ControlsConfig.MOVE_JOYSTICK to "Joystick",
+                ControlsConfig.MOVE_WASD to "W A S D keys",
+                ControlsConfig.MOVE_NONE to "None",
+            ).forEach { (mode, label) ->
+                FilterChip(
+                    selected = config.movement == mode,
+                    onClick = {
+                        config = config.withMovement(mode)
+                        persist()
+                    },
+                    label = { Text(label) },
+                )
+            }
+        }
+
         if (selected != null) {
+            Text("Button: ${selected.label}", style = MaterialTheme.typography.titleSmall)
             KeyPicker(
-                label = selected.label,
                 current = selected.key,
                 onPick = { key ->
                     config = config.withKey(selected.id, key)
                     persist()
+                },
+            )
+            Text(
+                "Size ${"%.1f".format(selected.size)}x",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Slider(
+                value = selected.size,
+                onValueChange = { config = config.withSize(selected.id, it) },
+                onValueChangeFinished = { persist() },
+                valueRange = 0.5f..2f,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = {
+                        config = config.removed(selected.id)
+                        selectedId = null
+                        persist()
+                    },
+                ) {
+                    Text("Remove this button")
+                }
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { adding = !adding }) {
+                Text(if (adding) "Cancel" else "Add a button")
+            }
+            Text(
+                "${config.buttons.size} of ${ControlsConfig.MAX_BUTTONS}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (adding) {
+            Text("Choose what the new button presses:", style = MaterialTheme.typography.bodySmall)
+            KeyPicker(
+                current = null,
+                onPick = { key ->
+                    val (next, id) = config.addButton(key)
+                    if (id.isNotEmpty()) {
+                        config = next
+                        selectedId = id
+                        persist()
+                    }
+                    adding = false
                 },
             )
         }
@@ -109,6 +182,16 @@ fun ControlsScreen() {
             valueRange = 0.7f..1.5f,
         )
         Text(
+            "Mouse pointer size ${"%.1f".format(config.cursorScale)}x",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Slider(
+            value = config.cursorScale,
+            onValueChange = { config = config.copy(cursorScale = it) },
+            onValueChangeFinished = { persist() },
+            valueRange = 0.5f..3f,
+        )
+        Text(
             "Mouse speed ${"%.1f".format(config.sensitivity)}x",
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -118,19 +201,6 @@ fun ControlsScreen() {
             onValueChangeFinished = { persist() },
             valueRange = 0.5f..2f,
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Show movement joystick", modifier = Modifier.weight(1f))
-            Switch(
-                checked = config.joystickEnabled,
-                onCheckedChange = {
-                    config = config.copy(joystickEnabled = it)
-                    persist()
-                },
-            )
-        }
         TextButton(
             onClick = {
                 val defaults = ControlsConfig()
@@ -139,6 +209,7 @@ fun ControlsScreen() {
                     joystickY = defaults.joystickY,
                     buttons = defaults.buttons,
                 )
+                selectedId = null
                 persist()
             },
         ) {
@@ -147,12 +218,12 @@ fun ControlsScreen() {
 
         Text("Mouse pad test", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Drag to move the cursor, tap to left-click, long-press to right-click. " +
-                "Not connected to the game yet.",
+            "Drag to move the pointer by the distance your finger moves. Tap to left-click, " +
+                "long-press to right-click.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        MousePad(sensitivity = config.sensitivity)
+        MousePad(sensitivity = config.sensitivity, cursorScale = config.cursorScale)
     }
 }
 
@@ -173,13 +244,14 @@ private fun LayoutEditor(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .onSizeChanged { area = it },
     ) {
-        if (config.joystickEnabled) {
+        if (config.movement != ControlsConfig.MOVE_NONE) {
+            val label = if (config.movement == ControlsConfig.MOVE_WASD) "WASD" else "Move"
             TouchDot(
-                id = ControlsConfig.JOYSTICK_ID,
-                label = "Move",
+                id = ControlsConfig.MOVE_ID,
+                label = label,
                 x = config.joystickX,
                 y = config.joystickY,
-                diameter = JOYSTICK_DP * config.buttonScale,
+                diameter = MOVE_DP * config.buttonScale,
                 area = area,
                 selected = false,
                 onTap = {},
@@ -187,13 +259,13 @@ private fun LayoutEditor(
                 onDragEnd = onDragEnd,
             )
         }
-        config.buttons.forEach { b ->
+        config.buttons.forEach { b: TouchButton ->
             TouchDot(
                 id = b.id,
                 label = b.label,
                 x = b.x,
                 y = b.y,
-                diameter = BUTTON_DP * config.buttonScale,
+                diameter = BUTTON_DP * config.buttonScale * b.size,
                 area = area,
                 selected = b.id == selectedId,
                 onTap = { onSelect(b.id) },
@@ -261,28 +333,25 @@ private fun TouchDot(
 }
 
 @Composable
-private fun KeyPicker(label: String, current: String, onPick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("$label presses", style = MaterialTheme.typography.titleSmall)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ControlsConfig.KEYS.forEach { key ->
-                FilterChip(
-                    selected = key == current,
-                    onClick = { onPick(key) },
-                    label = { Text(key) },
-                )
-            }
+private fun KeyPicker(current: String?, onPick: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ControlsConfig.KEYS.forEach { key ->
+            FilterChip(
+                selected = key == current,
+                onClick = { onPick(key) },
+                label = { Text(ControlsConfig.labelFor(key)) },
+            )
         }
     }
 }
 
 @Composable
-private fun MousePad(sensitivity: Float) {
+private fun MousePad(sensitivity: Float, cursorScale: Float) {
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     var cursor by remember { mutableStateOf(Offset(120f, 120f)) }
     var leftClicks by remember { mutableIntStateOf(0) }
@@ -290,7 +359,7 @@ private fun MousePad(sensitivity: Float) {
     val fill = MaterialTheme.colorScheme.primary
 
     Text(
-        text = "Cursor ${cursor.x.toInt()}, ${cursor.y.toInt()}   " +
+        text = "Pointer ${cursor.x.toInt()}, ${cursor.y.toInt()}   " +
             "Left clicks $leftClicks   Right clicks $rightClicks",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
@@ -311,6 +380,7 @@ private fun MousePad(sensitivity: Float) {
             .pointerInput(sensitivity) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
+                    // The pointer moves by the finger's distance, scaled by mouse speed.
                     cursor = Offset(
                         (cursor.x + dragAmount.x * sensitivity)
                             .coerceIn(0f, boxSize.width.toFloat()),
@@ -321,19 +391,19 @@ private fun MousePad(sensitivity: Float) {
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCursor(cursor, fill)
+            drawCursor(cursor, fill, cursorScale)
         }
     }
 }
 
-private fun DrawScope.drawCursor(at: Offset, color: Color) {
+private fun DrawScope.drawCursor(at: Offset, color: Color, scale: Float) {
     val path = Path().apply {
         moveTo(at.x, at.y)
-        lineTo(at.x, at.y + 36f)
-        lineTo(at.x + 10f, at.y + 27f)
-        lineTo(at.x + 26f, at.y + 27f)
+        lineTo(at.x, at.y + 36f * scale)
+        lineTo(at.x + 10f * scale, at.y + 27f * scale)
+        lineTo(at.x + 26f * scale, at.y + 27f * scale)
         close()
     }
-    drawPath(path, color)
-    drawPath(path, Color.White, style = Stroke(width = 3f))
+    drawPath(path, Color.White)
+    drawPath(path, Color.Black, style = Stroke(width = 2.5f * scale))
 }
