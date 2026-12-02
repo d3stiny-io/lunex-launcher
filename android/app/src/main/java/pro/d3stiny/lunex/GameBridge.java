@@ -76,6 +76,9 @@ public final class GameBridge {
             "-Dorg.lwjgl.opengl.libname=libgl4es_114.so",
             // The Mojang LWJGL build has no arm64 jemalloc, so use the system allocator.
             "-Dorg.lwjgl.system.allocator=system",
+            // Diagnostics: LWJGL logs which jar and native library each class comes from.
+            "-Dorg.lwjgl.util.Debug=true",
+            "-Dorg.lwjgl.util.DebugLoader=true",
             "-Dglfwstub.windowWidth=" + size[0],
             "-Dglfwstub.windowHeight=" + size[1],
             "-Dglfwstub.initEgl=false",

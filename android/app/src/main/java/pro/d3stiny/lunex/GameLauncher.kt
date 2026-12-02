@@ -177,6 +177,19 @@ object GameLauncher {
         for (i in 0 until libraries.length()) {
             report.append("lunex: extracted from ${libraries.getJSONObject(i).getString("path")}\n")
         }
+        // Diagnostic: every classpath entry, so a second LWJGL build on the classpath shows up.
+        val classpath = built.optJSONArray("classpath") ?: JSONArray()
+        report.append("lunex: classpath has ${classpath.length()} entries\n")
+        for (i in 0 until classpath.length()) {
+            report.append("lunex: classpath ${classpath.getString(i)}\n")
+        }
+        // Diagnostic: the native libraries LWJGL can load from the app's folder.
+        val lwjglNatives = File(nativeLibs).listFiles()
+            ?.filter { it.name.contains("lwjgl") || it.name.contains("jnidispatch") || it.name.contains("pojav") }
+            ?.sortedBy { it.name }
+            ?: emptyList()
+        report.append("lunex: bundled natives: ${lwjglNatives.joinToString(", ") { "${it.name} (${it.length()} bytes)" }}\n")
+        report.append("lunex: java.library.path ${natives.absolutePath}:$nativeLibs\n")
         log.writeText(report.toString())
         return built.toString()
     }
