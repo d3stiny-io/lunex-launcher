@@ -23,7 +23,7 @@ public final class GameBridge {
     public static synchronized void prepare(Context app) throws Exception {
         // The game runs in its own process, where the launcher's startup code has not run.
         // Without this, the saved settings and controls cannot be read and defaults are used.
-        AppPaths.INSTANCE.init(app.getFilesDir());
+        AppPaths.INSTANCE.init(app);
         if (prepared) return;
         String nativeDir = app.getApplicationInfo().nativeLibraryDir;
         File home = homeDir(app);
@@ -53,7 +53,7 @@ public final class GameBridge {
     }
 
     private static File homeDir(Context app) {
-        return new File(app.getFilesDir(), "game-home");
+        return new File(AppPaths.INSTANCE.getFiles(), "game-home");
     }
 
     /** The game's own resolution: the screen, capped in height by the Settings screen, landscape. */

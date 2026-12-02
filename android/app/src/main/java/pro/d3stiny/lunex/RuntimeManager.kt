@@ -51,7 +51,7 @@ object RuntimeManager {
     private val _state = MutableStateFlow(RuntimeState())
     val state: StateFlow<RuntimeState> = _state.asStateFlow()
 
-    private val root: File get() = File(AppPaths.files, "runtime")
+    private val root: File get() = File(AppPaths.exec, "runtime")
 
     fun init(context: Context) {
         app = context.applicationContext

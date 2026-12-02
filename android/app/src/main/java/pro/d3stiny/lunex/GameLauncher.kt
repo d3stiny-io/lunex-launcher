@@ -120,7 +120,7 @@ object GameLauncher {
         val versionDir = File(File(root, "versions"), versionId)
         val versionJson = File(versionDir, "$versionId.json").readText()
         val gameDir = File(root, "game/$versionId").apply { mkdirs() }
-        val natives = File(versionDir, "natives").apply {
+        val natives = File(File(AppPaths.exec, "natives"), versionId).apply {
             deleteRecursively()
             mkdirs()
         }

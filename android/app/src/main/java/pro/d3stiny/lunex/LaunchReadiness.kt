@@ -1,14 +1,36 @@
 package pro.d3stiny.lunex
 
+import android.content.Context
 import java.io.File
 import org.json.JSONObject
 
 object AppPaths {
+    /**
+     * Game data: settings, controls, accounts, instances, downloads and game folders.
+     * It lives in Android/data/pro.d3stiny.lunex/files, so it can be seen in a file manager.
+     */
     lateinit var files: File
         private set
 
-    fun init(dir: File) {
-        files = dir
+    /**
+     * The Java runtime and Minecraft's extracted natives. They stay in the private app folder,
+     * because Android does not load or run native code from external storage.
+     */
+    lateinit var exec: File
+        private set
+
+    fun init(context: Context) {
+        exec = context.filesDir
+        files = context.getExternalFilesDir(null) ?: context.filesDir
+    }
+
+    /** Copies the small settings files from the old private folder the first time. */
+    fun migrateSettings(context: Context) {
+        for (name in listOf("settings.json", "accounts.json", "instances.json")) {
+            val from = File(context.filesDir, name)
+            val to = File(files, name)
+            if (from.isFile && !to.exists()) runCatching { from.copyTo(to) }
+        }
     }
 }
 
