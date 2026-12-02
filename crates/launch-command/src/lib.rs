@@ -320,6 +320,10 @@ pub fn build(
                 path: path_string(&full),
                 exclude: lib.extract_exclude.clone(),
             });
+        } else if lib.path.starts_with("org/lwjgl/") && !ctx.prepend_classpath.is_empty() {
+            // The prepended GLFW jar carries the complete LWJGL build that matches the
+            // natives in the APK. Mojang's LWJGL jars would load a second, different version.
+            continue;
         } else {
             classpath.push(path_string(&full));
         }
@@ -501,6 +505,23 @@ mod tests {
 
     fn run(version: &Value, ctx: &LaunchContext) -> Result<LaunchCommand, LaunchError> {
         build(&version.to_string(), ctx, &Platform::android_arm64())
+    }
+
+    #[test]
+    fn game_lwjgl_jars_are_left_off_when_a_prepended_build_is_used() {
+        let mut version = modern();
+        version["libraries"].as_array_mut().unwrap().push(lib(
+            "org.lwjgl:lwjgl:3.3.3-snapshot",
+            "org/lwjgl/lwjgl/3.3.3-snapshot/lwjgl-3.3.3-snapshot.jar",
+        ));
+        let mut c = ctx();
+        c.prepend_classpath = vec!["/data/glfw/lwjgl-glfw-classes.jar".into()];
+        let cmd = run(&version, &c).unwrap();
+        assert!(cmd.classpath.iter().all(|p| !p.contains("/org/lwjgl/")));
+        assert_eq!(
+            cmd.classpath.first().unwrap(),
+            "/data/glfw/lwjgl-glfw-classes.jar"
+        );
     }
 
     #[test]
