@@ -8,7 +8,7 @@ Lunex is licensed under **LGPL-3.0-or-later** (decision recorded 2026-11-29).
 | Upstream | License | Used in Lunex today? |
 | --- | --- | --- |
 | PojavLauncher (archived) | LGPL-3.0 (checked: its `LICENSE`) | Yes: prebuilt Android libraries, see below |
-| GL4ES | MIT (per third-party listing) | No |
+| GL4ES | MIT (checked: `LICENSE` of PojavLauncherTeam/gl4es and ptitSeb/gl4es) | Yes: `libgl4es_114.so`, fetched at build time, see below |
 | OpenJDK (Android ports) | GPLv2 with Classpath Exception (per listing) | No |
 | LWJGL3 | BSD-3-Clause (checked: `LICENSE.md` of PojavLauncherTeam/lwjgl3) | Yes: Android native libraries, see below |
 | LWJGLX | unknown (per listing) | No |
@@ -41,6 +41,17 @@ The source for the Pojav build is public in those two repositories.
 | liblwjgl_stb.so | fbc9fb88310268f14150734a360c4e1839bd2bf81245d67b2bd4b38e63f43c46 | BSD-3-Clause (LWJGL; stb is public domain or MIT) |
 | liblwjgl_tinyfd.so | 0da99be886e3b7f22f36616ea3425a512cf5ebdeceb40ff250ef1efb427d7f43 | BSD-3-Clause (LWJGL; tinyfiledialogs is zlib) |
 | libjnidispatch.so | 95fd6129757ceae73472b014c0c7e23a27a193adc4c355693706998aa4757be8 | JNA project license (LGPL-2.1-or-later or Apache-2.0; not yet checked upstream) |
+
+## Fetched at build time
+
+`scripts/fetch-pojavlauncher.sh` downloads these from PojavLauncher commit
+`b12ad048157b3aa255d078c235dd4571e1900309` when CI or a developer builds. They are not committed.
+
+| What | Where it goes | License |
+| --- | --- | --- |
+| `libgl4es_114.so` (GL4ES 1.1.4) | `android/app/third_party/jniLibs/arm64-v8a/` | MIT |
+| `lwjgl-glfw-classes.jar` (its `CallbackBridge` class is replaced by `scripts/lwjgl-patch`) | `android/app/src/main/assets/glfw/` | LGPL-3.0 (PojavLauncher) |
+| `jni/` C sources, built into `libpojavexec.so` by CMake | `android/app/src/main/cpp/pojavlauncher/` | LGPL-3.0 (PojavLauncher) |
 
 ## Runtime and renderer candidates (researched 2026-11-29)
 

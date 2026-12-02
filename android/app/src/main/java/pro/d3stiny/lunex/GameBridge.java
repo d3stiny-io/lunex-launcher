@@ -1,0 +1,98 @@
+package pro.d3stiny.lunex;
+
+import android.content.Context;
+import android.system.Os;
+import android.util.DisplayMetrics;
+import java.io.File;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Sets up the Android half of the PojavLauncher bridge in the `:game` process.
+ *
+ * Order matters: libpojavexec must be loaded by this app VM first, because the first VM that
+ * loads it is treated as the Android VM. The game's JVM loads it second.
+ */
+public final class GameBridge {
+    /** The game renders at most this tall and is scaled up to the screen. */
+    private static final int MAX_GAME_HEIGHT = 480;
+
+    private static final CountDownLatch WINDOW = new CountDownLatch(1);
+    private static boolean prepared;
+
+    private GameBridge() {}
+
+    /** Sets the renderer environment and loads the bridge in this VM. Safe to call twice. */
+    public static synchronized void prepare(Context app) throws Exception {
+        if (prepared) return;
+        String nativeDir = app.getApplicationInfo().nativeLibraryDir;
+        File home = homeDir(app);
+        if (!home.isDirectory() && !home.mkdirs()) {
+            throw new IllegalStateException("Cannot create " + home);
+        }
+        setenv("POJAV_NATIVEDIR", nativeDir);
+        setenv("HOME", home.getAbsolutePath());
+        setenv("TMPDIR", app.getCacheDir().getAbsolutePath());
+        // GL4ES translates the game's desktop OpenGL to OpenGL ES 2.
+        setenv("POJAV_RENDERER", "opengles2");
+        setenv("LIBGL_ES", "2");
+        setenv("FORCE_VSYNC", "false");
+        setenv("LIBGL_MIPMAP", "3");
+        setenv("LIBGL_NOERROR", "1");
+        setenv("LIBGL_NOINTOVLHACK", "1");
+        setenv("LIBGL_NORMALIZE", "1");
+        String ld = Os.getenv("LD_LIBRARY_PATH");
+        setenv("LD_LIBRARY_PATH", ld == null || ld.isEmpty() ? nativeDir : nativeDir + ":" + ld);
+        // Loading the class loads libpojavexec in this VM.
+        Class.forName("org.lwjgl.glfw.CallbackBridge");
+        prepared = true;
+    }
+
+    private static void setenv(String name, String value) throws Exception {
+        Os.setenv(name, value, true);
+    }
+
+    private static File homeDir(Context app) {
+        return new File(app.getFilesDir(), "game-home");
+    }
+
+    /** The game's own resolution: the screen, capped in height, landscape. */
+    public static int[] gameSize(Context context) {
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int w = Math.max(dm.widthPixels, dm.heightPixels);
+        int h = Math.min(dm.widthPixels, dm.heightPixels);
+        if (h > MAX_GAME_HEIGHT) {
+            w = Math.round(w * (MAX_GAME_HEIGHT / (float) h));
+            h = MAX_GAME_HEIGHT;
+        }
+        return new int[] {w & ~1, h & ~1};
+    }
+
+    /** JVM options the renderer and the GLFW classes need. */
+    public static String[] jvmArgs(Context app) {
+        int[] size = gameSize(app);
+        return new String[] {
+            "-Dorg.lwjgl.opengl.libname=libgl4es_114.so",
+            // The Mojang LWJGL build has no arm64 jemalloc, so use the system allocator.
+            "-Dorg.lwjgl.system.allocator=system",
+            "-Dglfwstub.windowWidth=" + size[0],
+            "-Dglfwstub.windowHeight=" + size[1],
+            "-Dglfwstub.initEgl=false",
+            "-Duser.home=" + homeDir(app).getAbsolutePath(),
+            "-Djava.io.tmpdir=" + app.getCacheDir().getAbsolutePath(),
+            "-Dos.name=Linux",
+            "-Dlog4j2.formatMsgNoLookups=true",
+            "-Djdk.lang.Process.launchMechanism=FORK"
+        };
+    }
+
+    /** Called when the game surface exists. */
+    public static void windowReady() {
+        WINDOW.countDown();
+    }
+
+    /** Waits for the game surface, so the game does not start without a window. */
+    public static boolean awaitWindow(long millis) throws InterruptedException {
+        return WINDOW.await(millis, TimeUnit.MILLISECONDS);
+    }
+}

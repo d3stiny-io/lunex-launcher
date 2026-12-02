@@ -10,6 +10,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.Process
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /**
  * Runs Minecraft in the `:game` process. The game can crash or run out of
@@ -28,7 +29,17 @@ class GameService : Service() {
             val command = data.getString(KEY_COMMAND).orEmpty()
             // Not on the main thread: the game runs until it exits.
             thread(name = "lunex-game") {
-                val json = NativeBridge.runGame(libjvm, home, log, command)
+                val json = try {
+                    // The Android side of the bridge must load before the game's JVM does.
+                    GameBridge.prepare(applicationContext)
+                    if (GameBridge.awaitWindow(WINDOW_WAIT_MS)) {
+                        NativeBridge.runGame(libjvm, home, log, command)
+                    } else {
+                        failure("The game window did not open.")
+                    }
+                } catch (e: Throwable) {
+                    failure("Could not prepare the game window: ${e.message}")
+                }
                 val out = Message.obtain(null, MSG_RESULT)
                 out.data = Bundle().apply { putString(KEY_RESULT, json) }
                 try {
@@ -57,5 +68,9 @@ class GameService : Service() {
         const val KEY_COMMAND = "command"
         const val KEY_RESULT = "result"
         private const val KILL_DELAY_MS = 500L
+        private const val WINDOW_WAIT_MS = 60_000L
+
+        private fun failure(message: String): String =
+            JSONObject().put("ok", false).put("error", message).toString()
     }
 }

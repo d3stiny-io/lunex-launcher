@@ -149,7 +149,9 @@ object GameLauncher {
                     // LWJGL and JNA load their Android builds from the app's own libraries.
                     .put("-Dorg.lwjgl.librarypath=$nativeLibs")
                     .put("-Djna.boot.library.path=$nativeLibs")
-                    .put("-Djna.nosys=true"),
+                    .put("-Djna.nosys=true")
+                    // Renderer, window size and allocator settings for the PojavLauncher bridge.
+                    .also { args -> GameBridge.jvmArgs(app).forEach { args.put(it) } },
             )
         val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
         if (built.has("error")) error(built.getString("error"))
@@ -213,7 +215,12 @@ object GameLauncher {
         }
         connection = conn
         val bound = app.bindService(Intent(app, GameService::class.java), conn, Context.BIND_AUTO_CREATE)
-        if (!bound) finish(app, error = "Could not start the game process.")
+        if (!bound) {
+            finish(app, error = "Could not start the game process.")
+            return
+        }
+        // The window lives in the game process too; the game waits for its surface.
+        app.startActivity(Intent(app, GameActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun report(app: Context, json: String) {

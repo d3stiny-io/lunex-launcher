@@ -25,6 +25,11 @@ cp -r "$src/jni/." "$dst_jni/"
 cp "$src/assets/components/lwjgl3/lwjgl-glfw-classes.jar" "$dst_glfw/"
 cp "$tmp/LICENSE" "$dst_jni/PojavLauncher-LICENSE.txt"
 
+# GL4ES turns the game's desktop OpenGL into OpenGL ES. Packed into the APK by Gradle.
+dst_libs="$root/android/app/third_party/jniLibs/arm64-v8a"
+mkdir -p "$dst_libs"
+cp "$src/jniLibs/arm64-v8a/libgl4es_114.so" "$dst_libs/"
+
 # The shipped jar's CallbackBridge predates the natives in input_bridge_v3.c.
 # Replace that one class with Lunex's build (scripts/lwjgl-patch). Needs javac and jar (JDK 8+).
 build="$(mktemp -d)"
@@ -32,5 +37,5 @@ trap 'rm -rf "$tmp" "$build"' EXIT
 javac --release 8 -d "$build" "$root/scripts/lwjgl-patch/org/lwjgl/glfw/CallbackBridge.java"
 jar uf "$(cd "$dst_glfw" && pwd)/lwjgl-glfw-classes.jar" -C "$build" org/lwjgl/glfw/CallbackBridge.class
 
-sha256sum "$dst_glfw/lwjgl-glfw-classes.jar"
+sha256sum "$dst_glfw/lwjgl-glfw-classes.jar" "$dst_libs/libgl4es_114.so"
 echo "Fetched PojavLauncher $POJAV_COMMIT"
