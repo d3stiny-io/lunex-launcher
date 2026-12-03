@@ -88,24 +88,6 @@ fun SettingsScreen() {
             }
         }
 
-        Text("Testing", style = MaterialTheme.typography.titleMedium)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Test launch mode")
-                Text(
-                    "Starts Minecraft without the unverified-engine and graphics checks, so the log shows how far it gets.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Switch(
-                checked = settings.testMode,
-                onCheckedChange = { update(settings.copy(testMode = it)) },
-            )
-        }
-
         Text("Graphics", style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { showGraphics = !showGraphics }) {
             Text(if (showGraphics) "Hide graphics check" else "Run graphics check")

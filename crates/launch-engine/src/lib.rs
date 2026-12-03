@@ -44,10 +44,8 @@ pub fn check(req: &Requirements) -> Vec<Blocker> {
                 message: "This engine is not supported on this device.",
             }];
         }
-        CompatibilityStatus::Experimental => out.push(Blocker {
-            id: "engine",
-            message: "This engine is experimental and not verified as playable on Android.",
-        }),
+        // Experimental engines may launch. The Settings and Home screens label them as such.
+        CompatibilityStatus::Experimental => {}
         CompatibilityStatus::NotVerified => out.push(Blocker {
             id: "engine",
             message: "Launching this engine on Android has not been verified yet.",

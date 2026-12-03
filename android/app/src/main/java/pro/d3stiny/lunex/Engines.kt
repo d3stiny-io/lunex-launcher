@@ -34,8 +34,8 @@ object EngineCatalog {
         category = EngineCategory.OriginalJava,
         origin = "Official · Mojang",
         rustTag = false,
-        status = "not_verified",
-        note = "Launching on Android is still in development.",
+        status = "experimental",
+        note = "Runs through the bundled GL4ES renderer. Not yet verified as playable on Android.",
     )
 
     val horizon = Engine(

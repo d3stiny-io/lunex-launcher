@@ -19,7 +19,12 @@ object AppPaths {
     lateinit var exec: File
         private set
 
+    /** The native libraries bundled in the APK, such as the GL4ES graphics backend. */
+    lateinit var nativeLibs: File
+        private set
+
     fun init(context: Context) {
+        nativeLibs = File(context.applicationInfo.nativeLibraryDir)
         exec = context.filesDir
         files = context.getExternalFilesDir(null) ?: context.filesDir
     }
@@ -60,7 +65,11 @@ object LaunchReadiness {
             .put("libraries_ready", versionDir != null && File(versionDir, "libraries.complete").isFile)
             .put("assets_ready", File(files, "assets/.complete").isFile)
             .put("java_runtime_present", runtime.selected != null)
-            .put("graphics_backend_present", File(files, "renderers").list()?.isNotEmpty() == true)
+            .put(
+                "graphics_backend_present",
+                File(AppPaths.nativeLibs, "libgl4es_114.so").isFile ||
+                    File(files, "renderers").list()?.isNotEmpty() == true,
+            )
             .put("account_signed_in", AccountManager.state.value.active != null)
 
         val out = JSONObject(NativeBridge.checkLaunch(req.toString()))

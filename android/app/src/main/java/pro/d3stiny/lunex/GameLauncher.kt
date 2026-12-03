@@ -31,13 +31,7 @@ object Launcher {
     fun tryLaunch(context: Context, entry: SelectorEntry): LaunchOutcome {
         val readiness = LaunchReadiness.check(entry)
         val settings = AppSettings.load()
-        // Test mode skips the two checks that are not built yet: the engine is
-        // not verified on Android, and no graphics backend is installed. That
-        // lets the game start, so its log shows how far it gets.
-        val blockers = readiness.blockers.filterNot {
-            settings.testMode && (it.id == "engine" || it.id == "graphics")
-        }
-        if (blockers.isNotEmpty()) return LaunchOutcome.Blocked(blockers)
+        if (readiness.blockers.isNotEmpty()) return LaunchOutcome.Blocked(readiness.blockers)
         val versionId = entry.versionId
             ?: return LaunchOutcome.Failed("Download a Minecraft version first.")
         val required = LaunchReadiness.requiredJava(

@@ -8,8 +8,6 @@ object AppSettings {
     data class Settings(
         /** Java heap for the game, in megabytes. */
         val memoryMb: Int = 1024,
-        /** Lets the game start before the graphics layer and engine check are done. */
-        val testMode: Boolean = true,
         /** On-screen touch controls: layout, key presses and sensitivity. */
         val controls: ControlsConfig = ControlsConfig(),
         /** Tallest the game draws, in pixels. The game is scaled up to the screen. One of [GAME_HEIGHTS]. */
@@ -25,7 +23,6 @@ object AppSettings {
         val o = JSONObject(File(AppPaths.files, FILE).readText())
         Settings(
             memoryMb = o.optInt("memoryMb", 1024),
-            testMode = o.optBoolean("testMode", true),
             controls = ControlsConfig.fromJson(o.optJSONObject("controls")),
             gameHeight = o.optInt("gameHeight", 480).takeIf { it in GAME_HEIGHTS } ?: 480,
         )
@@ -35,7 +32,6 @@ object AppSettings {
         runCatching {
             val o = JSONObject()
                 .put("memoryMb", settings.memoryMb)
-                .put("testMode", settings.testMode)
                 .put("controls", settings.controls.toJson())
                 .put("gameHeight", settings.gameHeight)
             File(AppPaths.files, FILE).writeText(o.toString())
