@@ -39,6 +39,8 @@ public final class GameBridge {
         setenv("FORCE_VSYNC", "false");
         setenv("LIBGL_MIPMAP", "3");
         setenv("LIBGL_NOERROR", "1");
+        // Diagnostics: gl4es logs each GL entry point it resolves, and the ones it cannot find.
+        setenv("LIBGL_DEBUG", "1");
         setenv("LIBGL_NOINTOVLHACK", "1");
         setenv("LIBGL_NORMALIZE", "1");
         String ld = Os.getenv("LD_LIBRARY_PATH");
