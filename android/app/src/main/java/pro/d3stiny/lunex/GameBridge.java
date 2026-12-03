@@ -31,6 +31,15 @@ public final class GameBridge {
             throw new IllegalStateException("Cannot create " + home);
         }
         setenv("POJAV_NATIVEDIR", nativeDir);
+        // The native bridge appends its messages here (Android/data/<app>/files/logs/native.log).
+        File ext = app.getExternalFilesDir(null);
+        if (ext != null) {
+            File logs = new File(ext, "logs");
+            logs.mkdirs();
+            File nativeLog = new File(logs, "native.log");
+            nativeLog.delete();
+            setenv("LUNEX_NATIVE_LOG", nativeLog.getAbsolutePath());
+        }
         setenv("HOME", home.getAbsolutePath());
         setenv("TMPDIR", app.getCacheDir().getAbsolutePath());
         // GL4ES translates the game's desktop OpenGL to OpenGL ES 2.

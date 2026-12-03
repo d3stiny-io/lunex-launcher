@@ -25,6 +25,10 @@ cp -r "$src/jni/." "$dst_jni/"
 cp "$src/assets/components/lwjgl3/lwjgl-glfw-classes.jar" "$dst_glfw/"
 cp "$tmp/LICENSE" "$dst_jni/PojavLauncher-LICENSE.txt"
 
+# Lunex changes to the native bridge (see the comments in each file): logging to a file, and
+# EGL functions resolved from libEGL itself so none is left NULL.
+cp -r "$root/scripts/pojav-patch/." "$dst_jni/"
+
 # GL4ES turns the game's desktop OpenGL into OpenGL ES. Packed into the APK by Gradle.
 dst_libs="$root/android/app/third_party/jniLibs/arm64-v8a"
 mkdir -p "$dst_libs"
