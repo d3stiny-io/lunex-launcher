@@ -22,11 +22,11 @@ data class TouchButton(
  */
 data class ControlsConfig(
     /** Mouse speed, 0.5 to 2. Used for the pointer in menus and for looking in the world. */
-    val sensitivity: Float = 1.0f,
+    val sensitivity: Float = 1.427481f,
     /** Invert the vertical direction when looking in the world. */
     val invertLook: Boolean = false,
     /** Size of the mouse pointer, 0.5 to 3. */
-    val cursorScale: Float = 1.0f,
+    val cursorScale: Float = 0.5f,
     /** Pointer fill: [FILL_WHITE], [FILL_YELLOW] or [FILL_CYAN]. */
     val cursorFill: String = FILL_WHITE,
     /** Pointer outline: [OUTLINE_BLACK], [OUTLINE_WHITE] or [OUTLINE_NONE]. */
@@ -34,20 +34,20 @@ data class ControlsConfig(
     /** Size of the on-screen buttons, 0.7 to 1.5. */
     val buttonScale: Float = 1.0f,
     /** How see-through the buttons are, 0.2 (faint) to 1 (solid). */
-    val buttonOpacity: Float = 0.6f,
+    val buttonOpacity: Float = 0.346565f,
     /** Button colours: [THEME_DARK], [THEME_BLUE] or [THEME_LIGHT]. */
     val buttonTheme: String = THEME_DARK,
     /** [MOVE_JOYSTICK], [MOVE_WASD] or [MOVE_NONE]. */
     val movement: String = MOVE_JOYSTICK,
     /** Size of the joystick, 0.6 to 1.6, on top of the button size. */
-    val joystickScale: Float = 1.0f,
+    val joystickScale: Float = 1.028244f,
     /** How far the joystick must move before a key counts as pressed, 0.05 to 0.6. */
     val deadZone: Float = 0.25f,
     /** Milliseconds a finger must rest before it holds the left button in the world, 150 to 800. */
     val longPressMs: Int = 350,
     /** Centre of the movement control (joystick or WASD keys), as fractions of the screen. */
-    val joystickX: Float = 0.14f,
-    val joystickY: Float = 0.74f,
+    val joystickX: Float = 0.125916f,
+    val joystickY: Float = 0.786109f,
     val buttons: List<TouchButton> = defaultButtons(),
 ) {
     /** Moves the movement control or a button by a fraction of the screen, keeping it on screen. */
@@ -231,11 +231,11 @@ data class ControlsConfig(
          * PRI and SEC beside it, JUMP and SNEAK on the right and INV at the bottom.
          */
         fun defaultButtons(): List<TouchButton> = listOf(
-            TouchButton("esc", "ESC", "ESC", 0.07f, 0.12f),
-            TouchButton("sec", "SEC", "MOUSE_RIGHT", 0.26f, 0.52f),
-            TouchButton("pri", "PRI", "MOUSE_LEFT", 0.34f, 0.74f),
-            TouchButton("jump", "JUMP", "SPACE", 0.86f, 0.50f),
-            TouchButton("sneak", "SNEAK", "SHIFT", 0.92f, 0.74f),
+            TouchButton("esc", "ESC", "ESC", 0.047079f, 0.081877f, 0.841221f),
+            TouchButton("sec", "SEC", "MOUSE_RIGHT", 0.686478f, 0.511769f),
+            TouchButton("pri", "PRI", "MOUSE_LEFT", 0.766532f, 0.512249f),
+            TouchButton("jump", "JUMP", "SPACE", 0.899717f, 0.570061f),
+            TouchButton("sneak", "SNEAK", "SHIFT", 0.899223f, 0.708777f),
             TouchButton("inv", "INV", "E", 0.78f, 0.88f),
         )
 

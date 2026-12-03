@@ -79,6 +79,9 @@ public final class GameBridge {
             // Diagnostics: LWJGL logs which jar and native library each class comes from.
             "-Dorg.lwjgl.util.Debug=true",
             "-Dorg.lwjgl.util.DebugLoader=true",
+            // LWJGL checks each native library against a bundled hash. The natives in the APK
+            // do not match that hash, so the check only prints a false warning. Skip it.
+            "-Dorg.lwjgl.util.NoChecks=true",
             "-Dglfwstub.windowWidth=" + size[0],
             "-Dglfwstub.windowHeight=" + size[1],
             "-Dglfwstub.initEgl=false",
