@@ -142,9 +142,15 @@ object RuntimeManager {
                 }
                 val sums = RuntimeDownloader.fetchSums()
                 var step = 0
+                val skipped = mutableListOf<Int>()
                 for ((major, name) in missing) {
                     step++
-                    val expected = sums[name] ?: error("No checksum was published for Java $major")
+                    val expected = sums[name]
+                    if (expected == null) {
+                        // One runtime that is not published yet must not block the others.
+                        skipped += major
+                        continue
+                    }
                     val copy = File(app.cacheDir, "runtime-download.archive")
                     try {
                         var lastPercent = -1
@@ -166,7 +172,18 @@ object RuntimeManager {
                         copy.delete()
                     }
                 }
-                _state.update { it.copy(message = "Java is ready.") }
+                if (skipped.size == missing.size) {
+                    error("No checksum was published for Java ${skipped.joinToString()}")
+                }
+                _state.update {
+                    it.copy(
+                        message = if (skipped.isEmpty()) {
+                            "Java is ready."
+                        } else {
+                            "Java is ready, except Java ${skipped.joinToString()} (not published yet)."
+                        },
+                    )
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(message = null, error = e.message ?: "Download failed") }
             } finally {

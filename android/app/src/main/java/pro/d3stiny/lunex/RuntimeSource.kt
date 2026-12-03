@@ -11,7 +11,11 @@ object RuntimeSource {
     const val SUMS_FILE = "SHA256SUMS.txt"
 
     /** Java majors offered, with the file name each one has in the bucket. */
-    val files: Map<Int, String> = mapOf(17 to "java17.tar.xz", 21 to "java21.tar.xz")
+    val files: Map<Int, String> = mapOf(
+        8 to "java8.tar.xz",
+        17 to "java17.tar.xz",
+        21 to "java21.tar.xz",
+    )
 
     val configured: Boolean get() = BASE_URL.startsWith("https://")
 

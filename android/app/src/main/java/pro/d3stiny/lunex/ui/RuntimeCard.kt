@@ -49,7 +49,7 @@ fun RuntimeCard() {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Minecraft needs Java. Download Java 17 and 21 for Lunex, or import " +
+                text = "Minecraft needs Java. Download Java 8, 17 and 21 for Lunex, or import " +
                     "your own Android ARM64 runtime (.tar.xz, .tar.gz or .tar) from a " +
                     "source you trust. Test Java checks that one starts.",
                 style = MaterialTheme.typography.bodySmall,

@@ -3,7 +3,7 @@
 //! separate process, so a JVM crash cannot take the launcher down.
 
 use std::ffi::{c_void, CStr, CString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
 
 use jni_sys::{
@@ -28,6 +28,21 @@ pub enum JvmError {
     Game(String),
 }
 
+/// The folders that hold a runtime's native libraries. Java 9 and newer keep them in `lib` and
+/// `lib/server`; Java 8 keeps them in `lib/<arch>` and `lib/<arch>/server`.
+fn jdk_lib_dirs(java_home: &Path) -> Vec<PathBuf> {
+    let lib = java_home.join("lib");
+    [
+        lib.join("aarch64"),
+        lib.join("aarch64").join("server"),
+        lib.clone(),
+        lib.join("server"),
+    ]
+    .into_iter()
+    .filter(|d| d.is_dir())
+    .collect()
+}
+
 /// Adds the runtime's `lib` folders to the linker's search path, so the
 /// `libnet.so` that `libnio.so` names is found by name. Bionic exports
 /// `android_update_LD_LIBRARY_PATH` from libdl for this. A missing symbol is
@@ -47,11 +62,11 @@ fn add_runtime_library_path(java_home: &Path) {
         return;
     };
     let update = *sym;
-    let dirs = format!(
-        "{}:{}",
-        java_home.join("lib").display(),
-        java_home.join("lib").join("server").display()
-    );
+    let dirs = jdk_lib_dirs(java_home)
+        .iter()
+        .map(|d| d.display().to_string())
+        .collect::<Vec<_>>()
+        .join(":");
     if let Ok(dirs) = CString::new(dirs) {
         // SAFETY: bionic copies the string, and it lives until this call returns.
         unsafe { update(dirs.as_ptr()) };
@@ -71,11 +86,14 @@ fn preload_jdk_natives(java_home: &Path) {
     {
         use libloading::os::unix::{Library as RawLibrary, RTLD_GLOBAL, RTLD_NOW};
         for name in ["libnet.so", "libnio.so"] {
-            let path = java_home.join("lib").join(name);
-            if !path.is_file() {
-                eprintln!("lunex: {} is not in the runtime", path.display());
+            let Some(path) = jdk_lib_dirs(java_home)
+                .into_iter()
+                .map(|d| d.join(name))
+                .find(|p| p.is_file())
+            else {
+                eprintln!("lunex: {name} is not in the runtime");
                 continue;
-            }
+            };
             // SAFETY: the path is a JDK library shipped in the runtime folder.
             match unsafe { RawLibrary::open(Some(path.as_os_str()), RTLD_NOW | RTLD_GLOBAL) } {
                 Ok(lib) => {
@@ -219,6 +237,23 @@ unsafe fn read_java_version(env: *mut JNIEnv) -> Result<String, JvmError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn java_8_and_newer_library_folders_are_both_found() {
+        let root = std::env::temp_dir().join(format!("lunex-libdirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("java8/lib/aarch64/server")).unwrap();
+        std::fs::create_dir_all(root.join("java17/lib/server")).unwrap();
+        let eight = jdk_lib_dirs(&root.join("java8"));
+        assert!(eight.contains(&root.join("java8/lib/aarch64")));
+        assert!(eight.contains(&root.join("java8/lib/aarch64/server")));
+        let seventeen = jdk_lib_dirs(&root.join("java17"));
+        assert_eq!(
+            seventeen,
+            vec![root.join("java17/lib"), root.join("java17/lib/server")]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// Runs only when `LUNEX_TEST_LIBJVM` names a libjvm.so, so CI skips it.
     #[test]

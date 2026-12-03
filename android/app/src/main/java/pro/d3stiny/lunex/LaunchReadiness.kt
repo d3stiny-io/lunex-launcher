@@ -93,7 +93,29 @@ object LaunchReadiness {
             }
             Blocker(id, message)
         }
-        return Readiness(out.getBoolean("ready"), blockers)
+        val all = if (usesLwjgl2(versionDir, entry.versionId)) {
+            blockers + Blocker(
+                "lwjgl2",
+                "This version uses LWJGL 2 (Minecraft 1.12.2 and older), which Lunex cannot run yet. " +
+                    "Versions 1.13 and newer work with it.",
+            )
+        } else {
+            blockers
+        }
+        return Readiness(out.getBoolean("ready") && all.size == blockers.size, all)
+    }
+
+    /** True when the version's libraries include LWJGL 2, which Minecraft 1.12.2 and older use. */
+    internal fun usesLwjgl2(versionDir: File?, versionId: String?): Boolean {
+        if (versionDir == null || versionId == null) return false
+        return runCatching {
+            val libs = JSONObject(File(versionDir, "$versionId.json").readText())
+                .optJSONArray("libraries") ?: return false
+            (0 until libs.length()).any {
+                val name = libs.getJSONObject(it).optString("name")
+                name.startsWith("org.lwjgl.lwjgl:lwjgl:") || name.startsWith("org.lwjgl.lwjgl:lwjgl-platform:")
+            }
+        }.getOrDefault(false)
     }
 
     /** The marker file a blocker looks at, or null when it has none. */
