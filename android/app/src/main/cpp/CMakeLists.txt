@@ -28,6 +28,7 @@ add_library(pojavexec SHARED
     ${POJAV}/utils.c
     ${POJAV}/stdio_is.c
     ${POJAV}/driver_helper/nsbypass.c
+    ${POJAV}/lunex_crash.c
 )
 
 target_include_directories(pojavexec PRIVATE "${POJAV}")

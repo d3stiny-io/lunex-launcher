@@ -48,7 +48,10 @@ static void* resolve(void* handle, const char* name, int* missing) {
     return fn;
 }
 
+extern void lunex_install_crash_log(void);
+
 bool dlsym_EGL() {
+    lunex_install_crash_log();
     void* dl_handle = loader_dlopen(getenv("POJAVEXEC_EGL"),"libEGL.so", RTLD_LOCAL|RTLD_LAZY);
     if(dl_handle == NULL) {
         LOGE("could not open libEGL.so");
