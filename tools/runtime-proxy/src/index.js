@@ -45,7 +45,7 @@ async function authorization({ method, url, headers, payloadHash, accessKeyId, s
 }
 
 // Only these files are served. Everything else in the bucket stays private.
-const ALLOWED = new Set(["java17.tar.xz", "java21.tar.xz", "SHA256SUMS.txt", "NOTICE.txt"]);
+const ALLOWED = new Set(["java8.tar.xz", "java17.tar.xz", "java21.tar.xz", "SHA256SUMS.txt", "NOTICE.txt"]);
 const PREFIX = "/download/runtime/";
 
 export default {

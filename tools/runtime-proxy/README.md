@@ -4,7 +4,7 @@ A Cloudflare Worker that serves the Java runtimes from the private Tigris bucket
 The bucket stays private. The app downloads through this Worker, which signs the
 request to Tigris with secret keys and serves only these files:
 
-- `java17.tar.xz`, `java21.tar.xz`, `SHA256SUMS.txt`, `NOTICE.txt`
+- `java8.tar.xz`, `java17.tar.xz`, `java21.tar.xz`, `SHA256SUMS.txt`, `NOTICE.txt`
 
 ## Deploy (once)
 
