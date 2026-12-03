@@ -3,10 +3,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- The moon as one crescent shape: no dark disc behind it, so the background shows through. -->
     <path
         android:fillColor="#8B9CFF"
-        android:pathData="M32,54a22,22 0,1 0,44 0a22,22 0,1 0,-44 0z" />
-    <path
-        android:fillColor="#0B1020"
-        android:pathData="M45,48a18,18 0,1 0,36 0a18,18 0,1 0,-36 0z" />
+        android:pathData="M74.578,61.849 A22,22 0 1 1 54.729,32.079 A18,18 0 1 0 74.578,61.849 Z" />
 </vector>
