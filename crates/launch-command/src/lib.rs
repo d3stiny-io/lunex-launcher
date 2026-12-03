@@ -315,7 +315,11 @@ pub fn build(
     let mut natives = Vec::new();
     for lib in &resolved.libraries {
         let full = ctx.libraries_dir.join(&lib.path);
-        if lib.native {
+        if lib.native && lib.path.starts_with("org/lwjgl/") && !ctx.prepend_classpath.is_empty() {
+            // Mojang's LWJGL natives are for desktop Linux (x86). The APK carries the Android
+            // builds; the desktop ones would only get in the way on the library path.
+            continue;
+        } else if lib.native {
             natives.push(NativeToExtract {
                 path: path_string(&full),
                 exclude: lib.extract_exclude.clone(),
@@ -534,6 +538,14 @@ mod tests {
             "/data/glfw/lwjgl-glfw-classes.jar"
         );
         assert_eq!(cmd.classpath.last().unwrap(), "/data/ver/client.jar");
+    }
+
+    #[test]
+    fn desktop_lwjgl_natives_are_not_extracted_when_a_prepended_build_is_used() {
+        let mut c = ctx();
+        c.prepend_classpath = vec!["/data/glfw/lwjgl-glfw-classes.jar".into()];
+        let cmd = run(&legacy(), &c).unwrap();
+        assert!(cmd.natives.is_empty(), "{:?}", cmd.natives);
     }
 
     #[test]
