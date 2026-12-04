@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -45,6 +46,7 @@ public class GameActivity extends Activity
     /** Mouse movement per pixel of finger movement, before the sensitivity setting. */
     private static final float MOUSE_SPEED = 1.4f;
     private static final String[] MOVE_KEYS = {"W", "A", "S", "D"};
+    private static final String[] MOVE_KEYS_SPRINT = {"W", "A", "S", "D", "CTRL"};
 
     private ControlsConfig config;
     private int gameW;
@@ -300,6 +302,10 @@ public class GameActivity extends Activity
             case "SHIFT": return 340;
             case "CTRL": return 341;
             case "ALT": return 342;
+            case "RIGHT": return 262;
+            case "LEFT": return 263;
+            case "DOWN": return 264;
+            case "UP": return 265;
             default: break;
         }
         if (key.length() == 1) {
@@ -392,7 +398,8 @@ public class GameActivity extends Activity
                     removeCallbacks(longPress);
                     if (holding) {
                         mouse(MOUSE_LEFT, RELEASE);
-                    } else if (!moved && e.getEventTime() - downTime < config.getLongPressMs()) {
+                    } else if (!moved && (config.getTapToClick() || !grabbing)
+                            && e.getEventTime() - downTime < config.getLongPressMs()) {
                         mouse(MOUSE_LEFT, PRESS);
                         mouse(MOUSE_LEFT, RELEASE);
                     }
@@ -535,6 +542,9 @@ public class GameActivity extends Activity
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1f);
+                if (config.getHapticFeedback()) {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                }
                 sendKey(key, true);
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(config.getButtonOpacity());
@@ -630,13 +640,15 @@ public class GameActivity extends Activity
             if (dy > dz) want.add("S");
             if (dx < -dz) want.add("A");
             if (dx > dz) want.add("D");
+            // All the way forward also sprints, when the Controls screen turns it on.
+            if (config.getJoystickSprint() && dy < -dz && Math.min(len, 1f) >= 0.92f) want.add("CTRL");
             setPressed(want);
             invalidate();
         }
 
         /** Presses and releases the movement keys so exactly the wanted ones are held. */
         private void setPressed(Set<String> want) {
-            for (String k : MOVE_KEYS) {
+            for (String k : config.getJoystickSprint() ? MOVE_KEYS_SPRINT : MOVE_KEYS) {
                 boolean isHeld = held.contains(k);
                 boolean wanted = want.contains(k);
                 if (wanted && !isHeld) {

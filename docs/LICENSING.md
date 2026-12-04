@@ -9,6 +9,7 @@ Lunex is licensed under **LGPL-3.0-or-later** (decision recorded 2026-11-29).
 | --- | --- | --- |
 | PojavLauncher (archived) | LGPL-3.0 (checked: its `LICENSE`) | Yes: prebuilt Android libraries, see below |
 | GL4ES | MIT (checked: `LICENSE` of PojavLauncherTeam/gl4es and ptitSeb/gl4es) | Yes: `libgl4es_114.so`, fetched at build time, see below |
+| OpenAL Soft (PojavLauncher's prebuilt `libopenal.so`) | LGPL-2.0-or-later upstream; not yet checked against PojavLauncher's build, verify before a release | Yes: `libopenal.so`, fetched at build time, see below |
 | OpenJDK (Android ports) | GPLv2 with Classpath Exception (per listing) | No |
 | LWJGL3 | BSD-3-Clause (checked: `LICENSE.md` of PojavLauncherTeam/lwjgl3) | Yes: Android native libraries, see below |
 | LWJGLX | unknown (per listing) | No |
@@ -50,6 +51,7 @@ The source for the Pojav build is public in those two repositories.
 | What | Where it goes | License |
 | --- | --- | --- |
 | `libgl4es_114.so` (GL4ES 1.1.4) | `android/app/third_party/jniLibs/arm64-v8a/` | MIT |
+| `libopenal.so` (OpenAL Soft, game sound) | `android/app/third_party/jniLibs/arm64-v8a/` | LGPL-2.0-or-later upstream, see the audit above |
 | `lwjgl-glfw-classes.jar` (its `CallbackBridge` class is replaced by `scripts/lwjgl-patch`) | `android/app/src/main/assets/glfw/` | LGPL-3.0 (PojavLauncher) |
 | `jni/` C sources, built into `libpojavexec.so` by CMake | `android/app/src/main/cpp/pojavlauncher/` | LGPL-3.0 (PojavLauncher) |
 

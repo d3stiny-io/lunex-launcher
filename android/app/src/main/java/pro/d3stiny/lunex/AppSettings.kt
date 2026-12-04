@@ -12,6 +12,15 @@ object AppSettings {
         val controls: ControlsConfig = ControlsConfig(),
         /** Tallest the game draws, in pixels. The game is scaled up to the screen. One of [GAME_HEIGHTS]. */
         val gameHeight: Int = 480,
+        /**
+         * Fast load: skips Java's class checks, reuses unpacked game libraries between launches
+         * and gives a new game folder lighter graphics options on its first start.
+         */
+        val fastLoad: Boolean = true,
+        /** Runs Java with the JIT turned off. Very slow, but a fallback if the game crashes. */
+        val safeMode: Boolean = false,
+        /** Verbose LWJGL and GL4ES logging. Useful for bug reports, but slows the game down. */
+        val debugLogging: Boolean = false,
     )
 
     /** Game heights offered in Settings. */
@@ -25,6 +34,9 @@ object AppSettings {
             memoryMb = o.optInt("memoryMb", 1024),
             controls = ControlsConfig.fromJson(o.optJSONObject("controls")),
             gameHeight = o.optInt("gameHeight", 480).takeIf { it in GAME_HEIGHTS } ?: 480,
+            fastLoad = o.optBoolean("fastLoad", true),
+            safeMode = o.optBoolean("safeMode", false),
+            debugLogging = o.optBoolean("debugLogging", false),
         )
     }.getOrDefault(Settings())
 
@@ -34,6 +46,9 @@ object AppSettings {
                 .put("memoryMb", settings.memoryMb)
                 .put("controls", settings.controls.toJson())
                 .put("gameHeight", settings.gameHeight)
+                .put("fastLoad", settings.fastLoad)
+                .put("safeMode", settings.safeMode)
+                .put("debugLogging", settings.debugLogging)
             File(AppPaths.files, FILE).writeText(o.toString())
         }
     }

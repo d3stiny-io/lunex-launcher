@@ -70,6 +70,8 @@ import pro.d3stiny.lunex.Engine
 import pro.d3stiny.lunex.EngineCatalog
 import pro.d3stiny.lunex.GameLauncher
 import pro.d3stiny.lunex.GameState
+import pro.d3stiny.lunex.Instance
+import pro.d3stiny.lunex.InstanceManager
 import pro.d3stiny.lunex.LaunchOutcome
 import pro.d3stiny.lunex.LaunchReadiness
 import pro.d3stiny.lunex.Launcher
@@ -109,9 +111,28 @@ internal fun HomeScreen(onOpen: (Tab) -> Unit = {}) {
     val context = LocalContext.current
     var showAccounts by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<LaunchOutcome?>(null) }
+    var creatingInstance by remember { mutableStateOf(false) }
+    val instances by InstanceManager.instances.collectAsState()
+    val activeInstanceId by SelectionStore.instanceId.collectAsState()
 
     val entries = remember(tasks) { buildSelectorEntries() }
     val selected = remember(entries, selection) { resolveSelection(entries, selection) }
+    val downloadedIds = remember(tasks) { DownloadManager.downloadedVersions().toSet() }
+    // The instance only counts while its version is the selected one.
+    val activeInstance = remember(instances, activeInstanceId, selected) {
+        instances.firstOrNull { it.id == activeInstanceId && it.versionId == selected?.versionId }
+    }
+
+    fun pickInstance(instance: Instance) {
+        if (instance.versionId !in downloadedIds) {
+            onOpen(Tab.Versions)
+            return
+        }
+        entries.firstOrNull {
+            it.engine.id == EngineCatalog.originalJava.id && it.versionId == instance.versionId
+        }?.let { SelectionStore.select(it) }
+        SelectionStore.selectInstance(instance.id)
+    }
     val readiness = remember(selected, tasks, accounts, runtimes) {
         selected?.let { LaunchReadiness.check(it) }
     }
@@ -139,8 +160,21 @@ internal fun HomeScreen(onOpen: (Tab) -> Unit = {}) {
                 readiness = readiness,
                 java = java,
                 memoryMb = settings.memoryMb,
-                onSelect = { SelectionStore.select(it) },
-                onLaunch = { outcome = selected?.let { Launcher.tryLaunch(context, it) } },
+                onSelect = {
+                    SelectionStore.select(it)
+                    SelectionStore.selectInstance(null)
+                },
+                onLaunch = {
+                    outcome = selected?.let { Launcher.tryLaunch(context, it, activeInstance) }
+                },
+            )
+            InstanceStrip(
+                instances = instances,
+                downloaded = downloadedIds,
+                activeId = activeInstance?.id,
+                onPick = { pickInstance(it) },
+                onNew = { creatingInstance = true },
+                onManage = { onOpen(Tab.Instances) },
             )
             AccountCard(active = accounts.active, onClick = { showAccounts = true })
         }
@@ -199,7 +233,116 @@ internal fun HomeScreen(onOpen: (Tab) -> Unit = {}) {
     if (showAccounts) {
         AccountsDialog(state = accounts, onDismiss = { showAccounts = false })
     }
+    if (creatingInstance) {
+        CreateDialog(
+            onDismiss = { creatingInstance = false },
+            onCreate = { name, version ->
+                val before = InstanceManager.instances.value.map { it.id }.toSet()
+                val problem = InstanceManager.create(name, version)
+                if (problem == null) {
+                    // Switch to the instance that was just made.
+                    InstanceManager.instances.value.firstOrNull { it.id !in before }
+                        ?.let { pickInstance(it) }
+                }
+                problem
+            },
+        )
+    }
     outcome?.let { OutcomeDialog(it, onDismiss = { outcome = null }) }
+}
+
+/** A row of instance cards under the Play card, for switching setup in one tap. */
+@Composable
+private fun InstanceStrip(
+    instances: List<Instance>,
+    downloaded: Set<String>,
+    activeId: String?,
+    onPick: (Instance) -> Unit,
+    onNew: () -> Unit,
+    onManage: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Instances",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onManage) { Text("Manage") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            instances.forEach { instance ->
+                val here = instance.versionId in downloaded
+                val active = instance.id == activeId
+                Surface(
+                    onClick = { onPick(instance) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (active) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 120.dp, max = 200.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = instance.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (here) instance.versionId else "${instance.versionId} · not downloaded",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Surface(
+                onClick = onNew,
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Box(
+                    modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "+ New",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        if (instances.isEmpty()) {
+            Text(
+                text = "No instances yet. An instance keeps its own saves and mods for one Minecraft version.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

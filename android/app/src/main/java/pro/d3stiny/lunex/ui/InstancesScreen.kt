@@ -64,7 +64,7 @@ fun InstancesScreen() {
         }
         Text(
             text = "An instance is a game setup with its own folder for saves and mods. " +
-                "Launching does not use instances yet.",
+                "Pick an instance on the Home screen to play it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -175,7 +175,7 @@ private fun InstanceCard(instance: Instance, onRename: () -> Unit, onDelete: () 
 }
 
 @Composable
-private fun CreateDialog(onDismiss: () -> Unit, onCreate: (String, String) -> String?) {
+internal fun CreateDialog(onDismiss: () -> Unit, onCreate: (String, String) -> String?) {
     val versions = remember { DownloadManager.downloadedVersions() }
     var name by remember { mutableStateOf("") }
     var version by remember { mutableStateOf(versions.firstOrNull() ?: "") }

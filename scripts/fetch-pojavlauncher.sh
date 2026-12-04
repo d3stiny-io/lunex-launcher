@@ -42,6 +42,9 @@ PY
 dst_libs="$root/android/app/third_party/jniLibs/arm64-v8a"
 mkdir -p "$dst_libs"
 cp "$src/jniLibs/arm64-v8a/libgl4es_114.so" "$dst_libs/"
+# OpenAL Soft, which Minecraft's LWJGL loads for sound. Without it the game stops when it starts
+# the sound engine.
+cp "$src/jniLibs/arm64-v8a/libopenal.so" "$dst_libs/"
 
 # The shipped jar's CallbackBridge predates the natives in input_bridge_v3.c.
 # Replace that one class with Lunex's build (scripts/lwjgl-patch). Needs javac and jar (JDK 8+).
@@ -50,5 +53,5 @@ trap 'rm -rf "$tmp" "$build"' EXIT
 javac --release 8 -d "$build" "$root/scripts/lwjgl-patch/org/lwjgl/glfw/CallbackBridge.java"
 jar uf "$(cd "$dst_glfw" && pwd)/lwjgl-glfw-classes.jar" -C "$build" org/lwjgl/glfw/CallbackBridge.class
 
-sha256sum "$dst_glfw/lwjgl-glfw-classes.jar" "$dst_libs/libgl4es_114.so"
+sha256sum "$dst_glfw/lwjgl-glfw-classes.jar" "$dst_libs/libgl4es_114.so" "$dst_libs/libopenal.so"
 echo "Fetched PojavLauncher $POJAV_COMMIT"

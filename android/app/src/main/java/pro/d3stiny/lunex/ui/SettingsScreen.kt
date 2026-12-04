@@ -88,6 +88,31 @@ fun SettingsScreen() {
             }
         }
 
+        Text("Speed", style = MaterialTheme.typography.titleMedium)
+        SettingToggle(
+            title = "Fast load",
+            detail = "Skips Java's class checks, keeps the game's unpacked libraries between " +
+                "launches, and gives a new game folder lighter graphics options (shorter view " +
+                "distance, fast graphics, 60 FPS cap). Options you already saved in Minecraft " +
+                "are never changed.",
+            checked = settings.fastLoad,
+            onChange = { update(settings.copy(fastLoad = it)) },
+        )
+        SettingToggle(
+            title = "Safe mode",
+            detail = "Turns Java's compiler off. The game becomes much slower, but this can help " +
+                "if it stops unexpectedly. Leave it off for normal play.",
+            checked = settings.safeMode,
+            onChange = { update(settings.copy(safeMode = it)) },
+        )
+        SettingToggle(
+            title = "Debug logging",
+            detail = "Adds detailed graphics and library messages to game.log. Turn it on for a " +
+                "bug report, and off again after, because it slows the game down.",
+            checked = settings.debugLogging,
+            onChange = { update(settings.copy(debugLogging = it)) },
+        )
+
         Text("Graphics", style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { showGraphics = !showGraphics }) {
             Text(if (showGraphics) "Hide graphics check" else "Run graphics check")
@@ -97,5 +122,20 @@ fun SettingsScreen() {
                 GraphicsCheck(onClose = { showGraphics = false })
             }
         }
+    }
+}
+
+@Composable
+private fun SettingToggle(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

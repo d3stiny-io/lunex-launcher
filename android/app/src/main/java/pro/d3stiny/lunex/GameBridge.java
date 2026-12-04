@@ -48,8 +48,8 @@ public final class GameBridge {
         setenv("FORCE_VSYNC", "false");
         setenv("LIBGL_MIPMAP", "3");
         setenv("LIBGL_NOERROR", "1");
-        // Diagnostics: gl4es logs each GL entry point it resolves, and the ones it cannot find.
-        setenv("LIBGL_DEBUG", "1");
+        // Diagnostics: gl4es logs each GL entry point it resolves. Slow, so only when asked.
+        if (AppSettings.INSTANCE.load().getDebugLogging()) setenv("LIBGL_DEBUG", "1");
         setenv("LIBGL_NOINTOVLHACK", "1");
         setenv("LIBGL_NORMALIZE", "1");
         String ld = Os.getenv("LD_LIBRARY_PATH");
@@ -83,13 +83,11 @@ public final class GameBridge {
     /** JVM options the renderer and the GLFW classes need. */
     public static String[] jvmArgs(Context app) {
         int[] size = gameSize(app);
-        return new String[] {
+        boolean debug = AppSettings.INSTANCE.load().getDebugLogging();
+        java.util.List<String> args = new java.util.ArrayList<>(java.util.Arrays.asList(
             "-Dorg.lwjgl.opengl.libname=libgl4es_114.so",
             // The Mojang LWJGL build has no arm64 jemalloc, so use the system allocator.
             "-Dorg.lwjgl.system.allocator=system",
-            // Diagnostics: LWJGL logs which jar and native library each class comes from.
-            "-Dorg.lwjgl.util.Debug=true",
-            "-Dorg.lwjgl.util.DebugLoader=true",
             // LWJGL checks each native library against a bundled hash. The natives in the APK
             // do not match that hash, so the check only prints a false warning. Skip it.
             "-Dorg.lwjgl.util.NoChecks=true",
@@ -100,8 +98,13 @@ public final class GameBridge {
             "-Djava.io.tmpdir=" + app.getCacheDir().getAbsolutePath(),
             "-Dos.name=Linux",
             "-Dlog4j2.formatMsgNoLookups=true",
-            "-Djdk.lang.Process.launchMechanism=FORK"
-        };
+            "-Djdk.lang.Process.launchMechanism=FORK"));
+        if (debug) {
+            // Diagnostics: LWJGL logs which jar and native library each class comes from.
+            args.add("-Dorg.lwjgl.util.Debug=true");
+            args.add("-Dorg.lwjgl.util.DebugLoader=true");
+        }
+        return args.toArray(new String[0]);
     }
 
     /** Called when the game surface exists. */

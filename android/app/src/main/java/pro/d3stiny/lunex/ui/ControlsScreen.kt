@@ -276,6 +276,18 @@ fun ControlsScreen() {
                 },
             )
         }
+        ToggleRow("Tap to click in the world", config.tapToClick) {
+            config = config.copy(tapToClick = it)
+            persist()
+        }
+        ToggleRow("Vibrate when a button is pressed", config.hapticFeedback) {
+            config = config.copy(hapticFeedback = it)
+            persist()
+        }
+        ToggleRow("Sprint when the joystick is pushed fully forward", config.joystickSprint) {
+            config = config.copy(joystickSprint = it)
+            persist()
+        }
 
         TextButton(
             onClick = {
@@ -295,6 +307,14 @@ fun ControlsScreen() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PointerTest(config)
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

@@ -83,6 +83,9 @@ object SelectionStore {
     private lateinit var prefs: SharedPreferences
     private val _selection = MutableStateFlow(Selection(null, null))
     val selection: StateFlow<Selection> = _selection.asStateFlow()
+    private val _instanceId = MutableStateFlow<String?>(null)
+    /** The instance picked on the Home screen, or null to play a plain version. */
+    val instanceId: StateFlow<String?> = _instanceId.asStateFlow()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("lunex", Context.MODE_PRIVATE)
@@ -90,6 +93,12 @@ object SelectionStore {
             prefs.getString("selected_engine", null),
             prefs.getString("selected_version", null),
         )
+        _instanceId.value = prefs.getString("selected_instance", null)
+    }
+
+    fun selectInstance(id: String?) {
+        prefs.edit().putString("selected_instance", id).apply()
+        _instanceId.value = id
     }
 
     fun select(entry: SelectorEntry) {

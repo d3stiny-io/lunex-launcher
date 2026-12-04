@@ -28,7 +28,7 @@ data class GameState(
 
 /** Decides whether a launch can start, then starts it. */
 object Launcher {
-    fun tryLaunch(context: Context, entry: SelectorEntry): LaunchOutcome {
+    fun tryLaunch(context: Context, entry: SelectorEntry, instance: Instance? = null): LaunchOutcome {
         val readiness = LaunchReadiness.check(entry)
         val settings = AppSettings.load()
         if (readiness.blockers.isNotEmpty()) return LaunchOutcome.Blocked(readiness.blockers)
@@ -40,7 +40,7 @@ object Launcher {
         )
         val runtime = RuntimeManager.check(required).selected
             ?: return LaunchOutcome.Failed("No Java runtime is installed.")
-        GameLauncher.start(context.applicationContext, versionId, runtime, settings)
+        GameLauncher.start(context.applicationContext, versionId, runtime, settings, instance)
         return LaunchOutcome.Started
     }
 }
@@ -71,18 +71,29 @@ object GameLauncher {
     }
 
     /** Call on the main thread. Does nothing while a game is running. */
-    fun start(app: Context, versionId: String, runtime: JavaRuntime, settings: AppSettings.Settings) {
+    fun start(
+        app: Context,
+        versionId: String,
+        runtime: JavaRuntime,
+        settings: AppSettings.Settings,
+        instance: Instance? = null,
+    ) {
         if (_state.value.running) return
         val log = File(app.filesDir, "game-logs/$versionId.log")
         logFile = log
         // Visible in a file manager at Android/data/pro.d3stiny.lunex/files/logs
         exportDir = app.getExternalFilesDir(null)?.let { File(it, "logs") }
-        exportGameDir = File(AppPaths.files, "game/$versionId")
+        // An instance plays in its own folder, so its saves and mods stay apart from other setups.
+        val gameDir = instance?.let { InstanceManager.gameDir(it.id) }
+            ?: File(AppPaths.files, "game/$versionId")
+        exportGameDir = gameDir
         finished = false
         _state.value = GameState(running = true, message = "Preparing Minecraft $versionId…")
         val nativeLibs = app.applicationInfo.nativeLibraryDir
         thread(name = "lunex-game-prepare") {
-            val prepared = runCatching { prepare(app, versionId, settings, log, nativeLibs) }
+            val prepared = runCatching {
+                prepare(app, versionId, settings, log, nativeLibs, gameDir, instance, runtime.major)
+            }
             main.post {
                 prepared.fold(
                     onSuccess = { command -> bind(app, runtime, log, command) },
@@ -93,13 +104,42 @@ object GameLauncher {
     }
 
     /** Copies the PojavLauncher GLFW classes out of the APK so the JVM can read them from disk. */
-    private fun installGlfwClasses(app: Context): File {
+    private fun installGlfwClasses(app: Context, reuse: Boolean): File {
         val out = File(AppPaths.files, "glfw/lwjgl-glfw-classes.jar")
         out.parentFile?.mkdirs()
+        val stamp = File(out.parentFile, "stamp")
+        val current = appStamp(app)
+        if (reuse && out.isFile && stamp.isFile && runCatching { stamp.readText() }.getOrNull() == current) {
+            return out
+        }
         app.assets.open("glfw/lwjgl-glfw-classes.jar").use { input ->
             out.outputStream().use { input.copyTo(it) }
         }
+        stamp.writeText(current)
         return out
+    }
+
+    /** Changes when the app is updated, so files unpacked by an older build are never reused. */
+    private fun appStamp(app: Context): String = runCatching {
+        app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+    }.getOrDefault("0")
+
+    /**
+     * Options that speed the game up. Safe mode turns the JIT off, which is a lot slower but
+     * avoids any crash the compiler might cause. Otherwise only the fast compiler runs, which
+     * starts quickly and uses little memory on a phone. Every option must exist in Java 8, 17
+     * and 21, because the JVM refuses to start on one it does not know.
+     */
+    private fun speedArgs(settings: AppSettings.Settings, javaMajor: Int): List<String> {
+        if (settings.safeMode) return listOf("-Xint")
+        val args = mutableListOf("-XX:TieredStopAtLevel=1", "-XX:-UsePerfData")
+        if (settings.fastLoad) {
+            // Start with part of the heap already committed, so it is not resized while loading.
+            args += "-Xms${minOf(settings.memoryMb / 2, 512)}M"
+            // Skips the class checks for the game's own classes. Present up to Java 17.
+            if (javaMajor <= 17) args += "-XX:-BytecodeVerificationRemote"
+        }
+        return args
     }
 
     /** Runs off the main thread. Returns the launch command JSON. */
@@ -109,14 +149,23 @@ object GameLauncher {
         settings: AppSettings.Settings,
         log: File,
         nativeLibs: String,
+        gameDir: File,
+        instance: Instance?,
+        javaMajor: Int,
     ): String {
         val root = AppPaths.files
         val versionDir = File(File(root, "versions"), versionId)
         val versionJson = File(versionDir, "$versionId.json").readText()
-        val gameDir = File(root, "game/$versionId").apply { mkdirs() }
-        val natives = File(File(AppPaths.exec, "natives"), versionId).apply {
-            deleteRecursively()
-            mkdirs()
+        gameDir.mkdirs()
+        if (settings.fastLoad) GameOptions.applyFastDefaults(gameDir)
+        val natives = File(File(AppPaths.exec, "natives"), versionId)
+        // Unpacked game libraries are kept between launches when Fast load is on.
+        val nativesStamp = File(natives, ".lunex-extracted")
+        val reuseNatives = settings.fastLoad && nativesStamp.isFile &&
+            runCatching { nativesStamp.readText() }.getOrNull() == appStamp(app)
+        if (!reuseNatives) {
+            natives.deleteRecursively()
+            natives.mkdirs()
         }
         val account = AccountManager.state.value.active ?: error("No account selected.")
         val context = JSONObject()
@@ -132,20 +181,22 @@ object GameLauncher {
             .put("launcher_name", "Lunex")
             .put("launcher_version", "0.1.0")
             // The PojavLauncher GLFW classes replace the desktop GLFW that Mojang ships.
-            .put("prepend_classpath", JSONArray().put(installGlfwClasses(app).absolutePath))
+            .put("prepend_classpath", JSONArray().put(installGlfwClasses(app, settings.fastLoad).absolutePath))
             // libpojavexec.so is packed into the APK, so it lives in the app's native library folder.
             .put("extra_library_dirs", JSONArray().put(nativeLibs))
             .put(
                 "extra_jvm_args",
                 JSONArray()
                     .put("-Xmx${settings.memoryMb}M")
-                    .put("-Xint")
                     // LWJGL and JNA load their Android builds from the app's own libraries.
                     .put("-Dorg.lwjgl.librarypath=$nativeLibs")
                     .put("-Djna.boot.library.path=$nativeLibs")
                     .put("-Djna.nosys=true")
                     // Renderer, window size and allocator settings for the PojavLauncher bridge.
-                    .also { args -> GameBridge.jvmArgs(app).forEach { args.put(it) } },
+                    .also { args -> GameBridge.jvmArgs(app).forEach { args.put(it) } }
+                    .also { args -> speedArgs(settings, javaMajor).forEach { args.put(it) } }
+                    // Options set on the instance come last, so they win.
+                    .also { args -> instance?.jvmArgs?.forEach { args.put(it) } },
             )
         val built = JSONObject(NativeBridge.buildLaunch(versionJson, context.toString()))
         if (built.has("error")) error(built.getString("error"))
@@ -153,20 +204,28 @@ object GameLauncher {
         built.put("working_dir", gameDir.absolutePath)
 
         val libraries = built.optJSONArray("natives") ?: JSONArray()
-        for (i in 0 until libraries.length()) {
-            val item = libraries.getJSONObject(i)
-            val excluded = item.optJSONArray("exclude") ?: JSONArray()
-            NativeExtractor.extract(
-                jar = File(item.getString("path")),
-                into = natives,
-                exclude = List(excluded.length()) { excluded.getString(it) },
-            )
+        if (!reuseNatives) {
+            for (i in 0 until libraries.length()) {
+                val item = libraries.getJSONObject(i)
+                val excluded = item.optJSONArray("exclude") ?: JSONArray()
+                NativeExtractor.extract(
+                    jar = File(item.getString("path")),
+                    into = natives,
+                    exclude = List(excluded.length()) { excluded.getString(it) },
+                )
+            }
+            nativesStamp.writeText(appStamp(app))
         }
 
         log.parentFile?.mkdirs()
         log.delete()
         // Diagnostic: which native files exist, and which jars they came from.
-        val report = StringBuilder("lunex: natives dir ${natives.absolutePath}\n")
+        val report = StringBuilder(
+            "lunex: mode ${if (settings.safeMode) "safe (interpreter)" else "JIT (C1)"}, " +
+                "fast load ${settings.fastLoad}, debug ${settings.debugLogging}, " +
+                "game dir ${gameDir.absolutePath}\n",
+        )
+        report.append("lunex: natives dir ${natives.absolutePath}${if (reuseNatives) " (reused)" else ""}\n")
         report.append("lunex: natives files: ${natives.list()?.sorted()?.joinToString(", ") ?: "none"}\n")
         for (i in 0 until libraries.length()) {
             report.append("lunex: extracted from ${libraries.getJSONObject(i).getString("path")}\n")
@@ -217,7 +276,8 @@ object GameLauncher {
             // The process died before it reported back: a crash, not a game error.
             override fun onServiceDisconnected(name: ComponentName) {
                 if (finished) return
-                finish(app, error = "The game process stopped unexpectedly." + crashNote())
+                val hint = if (AppSettings.load().safeMode) "" else "\nIf it keeps stopping, try Safe mode in Settings."
+                finish(app, error = "The game process stopped unexpectedly." + crashNote() + hint)
             }
 
             override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)

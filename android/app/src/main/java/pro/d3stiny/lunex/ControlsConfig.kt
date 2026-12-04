@@ -45,6 +45,12 @@ data class ControlsConfig(
     val deadZone: Float = 0.25f,
     /** Milliseconds a finger must rest before it holds the left button in the world, 150 to 800. */
     val longPressMs: Int = 350,
+    /** A short buzz when an on-screen button is pressed. */
+    val hapticFeedback: Boolean = true,
+    /** A quick tap in the world clicks (attack or break). Off stops accidental hits; menus still work. */
+    val tapToClick: Boolean = true,
+    /** Pushing the joystick all the way forward also holds the sprint key. */
+    val joystickSprint: Boolean = false,
     /** Centre of the movement control (joystick or WASD keys), as fractions of the screen. */
     val joystickX: Float = 0.125916f,
     val joystickY: Float = 0.786109f,
@@ -116,6 +122,9 @@ data class ControlsConfig(
             .put("joystickScale", joystickScale.toDouble())
             .put("deadZone", deadZone.toDouble())
             .put("longPressMs", longPressMs)
+            .put("hapticFeedback", hapticFeedback)
+            .put("tapToClick", tapToClick)
+            .put("joystickSprint", joystickSprint)
             .put("joystickX", joystickX.toDouble())
             .put("joystickY", joystickY.toDouble())
             .put("buttons", list)
@@ -151,9 +160,11 @@ data class ControlsConfig(
         /** Keys a button can press. MOUSE_* and SCROLL_* are mouse actions, the rest are keys. */
         val KEYS: List<String> = listOf(
             "W", "A", "S", "D", "E", "Q", "F", "T", "G", "R", "C", "X", "Z", "/",
+            "B", "H", "I", "J", "K", "L", "M", "N", "O", "P", "U", "V", "Y",
             "SPACE", "SHIFT", "CTRL", "ALT", "ESC", "TAB", "ENTER", "BACKSPACE",
-            "F1", "F3", "F5", "F7", "F12",
-            "1", "2", "3", "4", "5", "6", "7", "8", "9",
+            "UP", "DOWN", "LEFT", "RIGHT",
+            "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
             "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "SCROLL_UP", "SCROLL_DOWN",
         )
 
@@ -185,6 +196,10 @@ data class ControlsConfig(
             "SHIFT" -> "SNEAK"
             "CTRL" -> "SPRINT"
             "BACKSPACE" -> "BKSP"
+            "UP" -> "▲"
+            "DOWN" -> "▼"
+            "LEFT" -> "◀"
+            "RIGHT" -> "▶"
             else -> key
         }
 
@@ -277,6 +292,9 @@ data class ControlsConfig(
                 joystickScale = o.optDouble("joystickScale", 1.0).toFloat().coerceIn(0.6f, 1.6f),
                 deadZone = o.optDouble("deadZone", 0.25).toFloat().coerceIn(0.05f, 0.6f),
                 longPressMs = o.optInt("longPressMs", 350).coerceIn(150, 800),
+                hapticFeedback = o.optBoolean("hapticFeedback", true),
+                tapToClick = o.optBoolean("tapToClick", true),
+                joystickSprint = o.optBoolean("joystickSprint", false),
                 joystickX = o.optDouble("joystickX", 0.16).toFloat().coerceIn(0f, 1f),
                 joystickY = o.optDouble("joystickY", 0.7).toFloat().coerceIn(0f, 1f),
                 buttons = buttons.take(MAX_BUTTONS),
