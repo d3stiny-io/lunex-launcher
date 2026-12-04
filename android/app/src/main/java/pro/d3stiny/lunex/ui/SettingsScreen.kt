@@ -91,12 +91,26 @@ fun SettingsScreen() {
         Text("Speed", style = MaterialTheme.typography.titleMedium)
         SettingToggle(
             title = "Fast load",
-            detail = "Skips Java's class checks, keeps the game's unpacked libraries between " +
-                "launches, and gives a new game folder lighter graphics options (shorter view " +
-                "distance, fast graphics, 60 FPS cap). Options you already saved in Minecraft " +
-                "are never changed.",
+            detail = "Skips Java's class checks and keeps the game's unpacked libraries between " +
+                "launches, so the game starts sooner.",
             checked = settings.fastLoad,
             onChange = { update(settings.copy(fastLoad = it)) },
+        )
+        SettingToggle(
+            title = "Light graphics",
+            detail = "Before each launch, sets fast graphics, fewer particles, no vsync, a view " +
+                "distance of at most 6 and a 60 FPS cap in the game's options. " +
+                "Turn it off to keep your own Minecraft video settings.",
+            checked = settings.lightGraphics,
+            onChange = { update(settings.copy(lightGraphics = it)) },
+        )
+        SettingToggle(
+            title = "High performance Java",
+            detail = "Also runs Java's second compiler. The game gets faster after a minute or " +
+                "two of playing, but starts heavier and warms the phone more. If the game stops " +
+                "unexpectedly, turn this off.",
+            checked = settings.highPerformance,
+            onChange = { update(settings.copy(highPerformance = it)) },
         )
         SettingToggle(
             title = "Safe mode",

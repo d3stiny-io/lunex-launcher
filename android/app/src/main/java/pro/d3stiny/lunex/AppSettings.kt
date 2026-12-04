@@ -17,6 +17,13 @@ object AppSettings {
          * and gives a new game folder lighter graphics options on its first start.
          */
         val fastLoad: Boolean = true,
+        /**
+         * Lighter graphics options (shorter view distance, fast graphics, fewer particles, 60 FPS
+         * cap) written into the game's options.txt before every launch.
+         */
+        val lightGraphics: Boolean = true,
+        /** Lets Java's second compiler (C2) run too. Faster once warmed up, heavier at first. */
+        val highPerformance: Boolean = false,
         /** Runs Java with the JIT turned off. Very slow, but a fallback if the game crashes. */
         val safeMode: Boolean = false,
         /** Verbose LWJGL and GL4ES logging. Useful for bug reports, but slows the game down. */
@@ -35,6 +42,8 @@ object AppSettings {
             controls = ControlsConfig.fromJson(o.optJSONObject("controls")),
             gameHeight = o.optInt("gameHeight", 480).takeIf { it in GAME_HEIGHTS } ?: 480,
             fastLoad = o.optBoolean("fastLoad", true),
+            lightGraphics = o.optBoolean("lightGraphics", true),
+            highPerformance = o.optBoolean("highPerformance", false),
             safeMode = o.optBoolean("safeMode", false),
             debugLogging = o.optBoolean("debugLogging", false),
         )
@@ -47,6 +56,8 @@ object AppSettings {
                 .put("controls", settings.controls.toJson())
                 .put("gameHeight", settings.gameHeight)
                 .put("fastLoad", settings.fastLoad)
+                .put("lightGraphics", settings.lightGraphics)
+                .put("highPerformance", settings.highPerformance)
                 .put("safeMode", settings.safeMode)
                 .put("debugLogging", settings.debugLogging)
             File(AppPaths.files, FILE).writeText(o.toString())

@@ -131,8 +131,21 @@ object GameLauncher {
      * and 21, because the JVM refuses to start on one it does not know.
      */
     private fun speedArgs(settings: AppSettings.Settings, javaMajor: Int): List<String> {
-        if (settings.safeMode) return listOf("-Xint")
-        val args = mutableListOf("-XX:TieredStopAtLevel=1", "-XX:-UsePerfData")
+        // The JVM host starts every game with a 16 MB class space and a 32 MB code cache, sized
+        // for the tiny test JVM. Minecraft needs far more: a full class space throws
+        // "OutOfMemoryError: Compressed class space" when a new screen loads classes, and a full
+        // code cache turns the compiler off and drops the game back to the slow interpreter.
+        // The last value of an option wins, so these replace the small ones.
+        val room = listOf("-XX:CompressedClassSpaceSize=64m")
+        if (settings.safeMode) return listOf("-Xint") + room
+        val args = mutableListOf("-XX:-UsePerfData")
+        args += room
+        if (settings.highPerformance) {
+            args += "-XX:ReservedCodeCacheSize=96m"
+        } else {
+            args += "-XX:ReservedCodeCacheSize=64m"
+            args += "-XX:TieredStopAtLevel=1"
+        }
         if (settings.fastLoad) {
             // Start with part of the heap already committed, so it is not resized while loading.
             args += "-Xms${minOf(settings.memoryMb / 2, 512)}M"
@@ -157,7 +170,7 @@ object GameLauncher {
         val versionDir = File(File(root, "versions"), versionId)
         val versionJson = File(versionDir, "$versionId.json").readText()
         gameDir.mkdirs()
-        if (settings.fastLoad) GameOptions.applyFastDefaults(gameDir)
+        if (settings.lightGraphics) GameOptions.applyLightGraphics(gameDir)
         val natives = File(File(AppPaths.exec, "natives"), versionId)
         // Unpacked game libraries are kept between launches when Fast load is on.
         val nativesStamp = File(natives, ".lunex-extracted")
@@ -221,7 +234,8 @@ object GameLauncher {
         log.delete()
         // Diagnostic: which native files exist, and which jars they came from.
         val report = StringBuilder(
-            "lunex: mode ${if (settings.safeMode) "safe (interpreter)" else "JIT (C1)"}, " +
+            "lunex: mode ${if (settings.safeMode) "safe (interpreter)" else if (settings.highPerformance) "JIT (C1+C2)" else "JIT (C1)"}, " +
+                "light graphics ${settings.lightGraphics}, " +
                 "fast load ${settings.fastLoad}, debug ${settings.debugLogging}, " +
                 "game dir ${gameDir.absolutePath}\n",
         )
