@@ -170,6 +170,8 @@ object GameLauncher {
         val versionDir = File(File(root, "versions"), versionId)
         val versionJson = File(versionDir, "$versionId.json").readText()
         gameDir.mkdirs()
+        // The game window reads the game's options.txt from here to find the GUI size.
+        runCatching { File(root, "game-dir.txt").writeText(gameDir.absolutePath) }
         if (settings.lightGraphics) GameOptions.applyLightGraphics(gameDir)
         val natives = File(File(AppPaths.exec, "natives"), versionId)
         // Unpacked game libraries are kept between launches when Fast load is on.

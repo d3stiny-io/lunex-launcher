@@ -51,6 +51,8 @@ data class ControlsConfig(
     val tapToClick: Boolean = true,
     /** Pushing the joystick all the way forward also holds the sprint key. */
     val joystickSprint: Boolean = false,
+    /** Tapping the hotbar at the bottom of the game picks that slot, like in PojavLauncher. */
+    val hotbarTap: Boolean = true,
     /** Centre of the movement control (joystick or WASD keys), as fractions of the screen. */
     val joystickX: Float = 0.125916f,
     val joystickY: Float = 0.786109f,
@@ -125,6 +127,7 @@ data class ControlsConfig(
             .put("hapticFeedback", hapticFeedback)
             .put("tapToClick", tapToClick)
             .put("joystickSprint", joystickSprint)
+            .put("hotbarTap", hotbarTap)
             .put("joystickX", joystickX.toDouble())
             .put("joystickY", joystickY.toDouble())
             .put("buttons", list)
@@ -166,6 +169,7 @@ data class ControlsConfig(
             "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
             "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
             "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "SCROLL_UP", "SCROLL_DOWN",
+            "KEYBOARD",
         )
 
         /**
@@ -192,6 +196,7 @@ data class ControlsConfig(
             "MOUSE_MIDDLE" -> "MID"
             "SCROLL_UP" -> "HOT-"
             "SCROLL_DOWN" -> "HOT+"
+            "KEYBOARD" -> "KBD"
             "SPACE" -> "JUMP"
             "SHIFT" -> "SNEAK"
             "CTRL" -> "SPRINT"
@@ -242,8 +247,9 @@ data class ControlsConfig(
         }
 
         /**
-         * The simple layout from the reference screenshots: ESC top-left, the joystick bottom-left,
-         * PRI and SEC beside it, JUMP and SNEAK on the right and INV at the bottom.
+         * The layout from the reference screenshots: ESC top-left, the joystick bottom-left, PRI and
+         * SEC beside it, JUMP and SNEAK on the right and INV at the bottom. The small row along the
+         * top (DEBUG, CHAT, LIST, 3RD and the on-screen keyboard) follows PojavLauncher's default.
          */
         fun defaultButtons(): List<TouchButton> = listOf(
             TouchButton("esc", "ESC", "ESC", 0.047079f, 0.081877f, 0.841221f),
@@ -252,6 +258,11 @@ data class ControlsConfig(
             TouchButton("jump", "JUMP", "SPACE", 0.899717f, 0.570061f),
             TouchButton("sneak", "SNEAK", "SHIFT", 0.899223f, 0.708777f),
             TouchButton("inv", "INV", "E", 0.78f, 0.88f),
+            TouchButton("f3", "DEBUG", "F3", 0.14f, 0.081877f, 0.841221f),
+            TouchButton("chat", "CHAT", "T", 0.22f, 0.081877f, 0.841221f),
+            TouchButton("list", "LIST", "TAB", 0.30f, 0.081877f, 0.841221f),
+            TouchButton("third", "3RD", "F5", 0.38f, 0.081877f, 0.841221f),
+            TouchButton("kbd", "KBD", "KEYBOARD", 0.46f, 0.081877f, 0.841221f),
         )
 
         fun fromJson(o: JSONObject?): ControlsConfig {
@@ -295,6 +306,7 @@ data class ControlsConfig(
                 hapticFeedback = o.optBoolean("hapticFeedback", true),
                 tapToClick = o.optBoolean("tapToClick", true),
                 joystickSprint = o.optBoolean("joystickSprint", false),
+                hotbarTap = o.optBoolean("hotbarTap", true),
                 joystickX = o.optDouble("joystickX", 0.16).toFloat().coerceIn(0f, 1f),
                 joystickY = o.optDouble("joystickY", 0.7).toFloat().coerceIn(0f, 1f),
                 buttons = buttons.take(MAX_BUTTONS),

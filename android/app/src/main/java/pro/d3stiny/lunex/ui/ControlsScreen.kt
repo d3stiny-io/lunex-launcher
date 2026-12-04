@@ -280,6 +280,10 @@ fun ControlsScreen() {
             config = config.copy(tapToClick = it)
             persist()
         }
+        ToggleRow("Tap the hotbar to pick a slot", config.hotbarTap) {
+            config = config.copy(hotbarTap = it)
+            persist()
+        }
         ToggleRow("Vibrate when a button is pressed", config.hapticFeedback) {
             config = config.copy(hapticFeedback = it)
             persist()

@@ -9,6 +9,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Process;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -19,8 +21,13 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -58,6 +65,9 @@ public class GameActivity extends Activity
     private CursorView cursorView;
     private TextView status;
     private FrameLayout root;
+    private KeyInput keyInput;
+    private FrameLayout menuOverlay;
+    private boolean controlsHidden;
 
     /** Controls that sit on the screen, with their centres as fractions of the screen. */
     private final List<Placed> placed = new ArrayList<>();
@@ -92,6 +102,8 @@ public class GameActivity extends Activity
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         density = getResources().getDisplayMetrics().density;
+        // The keyboard must not resize or shift the game picture.
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         try {
             GameBridge.prepare(getApplicationContext());
         } catch (Throwable t) {
@@ -119,6 +131,9 @@ public class GameActivity extends Activity
         cursorView = new CursorView(this);
         root.addView(cursorView, match());
         buildControls();
+        keyInput = new KeyInput(this);
+        root.addView(keyInput, new FrameLayout.LayoutParams(1, 1));
+        addMenuButton();
 
         status = new TextView(this);
         status.setText("Starting Minecraft...\nThis can take a few minutes.");
@@ -160,6 +175,7 @@ public class GameActivity extends Activity
         controlViews.clear();
         placed.clear();
         buildControls();
+        applyControlsVisibility();
         placeControls();
         cursorView.invalidate();
     }
@@ -275,6 +291,9 @@ public class GameActivity extends Activity
                 return;
             case "SCROLL_DOWN":
                 if (down) CallbackBridge.nativeSendScroll(0.0, -1.0);
+                return;
+            case "KEYBOARD":
+                if (down) showKeyboard();
                 return;
             default:
                 break;
@@ -398,10 +417,18 @@ public class GameActivity extends Activity
                     removeCallbacks(longPress);
                     if (holding) {
                         mouse(MOUSE_LEFT, RELEASE);
-                    } else if (!moved && (config.getTapToClick() || !grabbing)
-                            && e.getEventTime() - downTime < config.getLongPressMs()) {
-                        mouse(MOUSE_LEFT, PRESS);
-                        mouse(MOUSE_LEFT, RELEASE);
+                    } else if (!moved && e.getEventTime() - downTime < config.getLongPressMs()) {
+                        int slot = grabbing && config.getHotbarTap()
+                                ? hotbarSlotAt(downX, downY, getWidth(), getHeight()) : -1;
+                        if (slot >= 0) {
+                            // A tap on the hotbar picks the slot, like pressing its number key.
+                            String number = String.valueOf(slot + 1);
+                            sendKey(number, true);
+                            sendKey(number, false);
+                        } else if (config.getTapToClick() || !grabbing) {
+                            mouse(MOUSE_LEFT, PRESS);
+                            mouse(MOUSE_LEFT, RELEASE);
+                        }
                     }
                     activeId = -1;
                     holding = false;
@@ -680,7 +707,7 @@ public class GameActivity extends Activity
         CallbackBridge.nativeSendKey(key, 0, glfwAction, mods);
         if (action == KeyEvent.ACTION_DOWN) {
             int ch = e.getUnicodeChar();
-            if (ch >= 32 && ch != 127) CallbackBridge.nativeSendChar((char) ch);
+            if (ch >= 32 && ch != 127) sendChar((char) ch);
         }
         return true;
     }
@@ -710,5 +737,207 @@ public class GameActivity extends Activity
             case KeyEvent.KEYCODE_ALT_LEFT: return 342;
             default: return -1;
         }
+    }
+
+    // Typing. Minecraft's text boxes (world name, server address, chat) need characters, not keys.
+
+    /** Sends one typed character to the game, for both of GLFW's character callbacks. */
+    private static void sendChar(char c) {
+        CallbackBridge.nativeSendChar(c);
+        CallbackBridge.nativeSendCharMods(c, 0);
+    }
+
+    private static void sendBackspace() {
+        CallbackBridge.nativeSendKey(259, 0, PRESS, 0);
+        CallbackBridge.nativeSendKey(259, 0, RELEASE, 0);
+    }
+
+    private void showKeyboard() {
+        if (keyInput == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) return;
+        keyInput.requestFocus();
+        imm.showSoftInput(keyInput, 0);
+    }
+
+    /**
+     * An invisible text field. It only exists so the on-screen keyboard has somewhere to send
+     * letters to. What is typed goes straight to the game and nothing is kept here.
+     */
+    private final class KeyInput extends View {
+        /** Letters from a half-typed word that were already sent, so they can be replaced. */
+        private int composing;
+
+        KeyInput(Context context) {
+            super(context);
+            setFocusable(true);
+            setFocusableInTouchMode(true);
+        }
+
+        @Override
+        public boolean onCheckIsTextEditor() {
+            return true;
+        }
+
+        @Override
+        public InputConnection onCreateInputConnection(EditorInfo out) {
+            out.inputType = InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+            out.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
+                    | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | EditorInfo.IME_ACTION_NONE;
+            return new BaseInputConnection(this, false) {
+                @Override
+                public boolean setComposingText(CharSequence text, int newCursorPosition) {
+                    replaceComposing(text);
+                    composing = text.length();
+                    return true;
+                }
+
+                @Override
+                public boolean commitText(CharSequence text, int newCursorPosition) {
+                    replaceComposing(text);
+                    composing = 0;
+                    return true;
+                }
+
+                @Override
+                public boolean finishComposingText() {
+                    composing = 0;
+                    return true;
+                }
+
+                @Override
+                public boolean deleteSurroundingText(int before, int after) {
+                    composing = 0;
+                    for (int i = 0; i < before; i++) sendBackspace();
+                    return true;
+                }
+            };
+        }
+
+        /** Takes back the letters of the word being typed and sends the new version of it. */
+        private void replaceComposing(CharSequence text) {
+            for (int i = 0; i < composing; i++) sendBackspace();
+            for (int i = 0; i < text.length(); i++) sendChar(text.charAt(i));
+        }
+    }
+
+    // Hotbar. Tapping it picks a slot. Its size follows Minecraft's GUI scale.
+
+    private int guiScaleSetting() {
+        try {
+            java.io.File dirFile = new java.io.File(AppPaths.INSTANCE.getFiles(), "game-dir.txt");
+            if (!dirFile.isFile()) return 0;
+            String dir = new String(java.nio.file.Files.readAllBytes(dirFile.toPath())).trim();
+            java.io.File options = new java.io.File(dir, "options.txt");
+            if (!options.isFile()) return 0;
+            for (String line : java.nio.file.Files.readAllLines(options.toPath())) {
+                if (line.startsWith("guiScale:")) return Integer.parseInt(line.substring(9).trim());
+            }
+        } catch (Throwable ignored) {
+            // The size is a guess anyway. Fall back to automatic.
+        }
+        return 0;
+    }
+
+    /** The hotbar slot (0 to 8) under a touch, or -1 when the touch is not on the hotbar. */
+    private int hotbarSlotAt(float x, float y, int viewW, int viewH) {
+        if (viewW <= 0 || viewH <= 0) return -1;
+        float gx = x / viewW * gameW;
+        float gy = y / viewH * gameH;
+        // Cheap check first: the hotbar is never above the bottom fifth of the picture.
+        if (gy < gameH * 0.8f) return -1;
+        int auto = Math.max(1, Math.min(gameW / 320, gameH / 240));
+        int chosen = guiScaleSetting();
+        int scale = chosen <= 0 || chosen > auto ? auto : chosen;
+        float left = (gameW - 182f * scale) / 2f;
+        if (gy < gameH - 22f * scale || gx < left || gx >= left + 182f * scale) return -1;
+        int slot = (int) ((gx - left - scale) / (20f * scale));
+        return slot >= 0 && slot < 9 ? slot : -1;
+    }
+
+    // In-game menu, like PojavLauncher's: a small button at the top right opens a list.
+
+    private void addMenuButton() {
+        int px = Math.round(36f * density);
+        Button menu = makeButton("\u2630", px);
+        menu.setOnClickListener(v -> toggleMenu());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px, px);
+        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.topMargin = Math.round(8f * density);
+        lp.rightMargin = Math.round(8f * density);
+        root.addView(menu, lp);
+    }
+
+    private void toggleMenu() {
+        if (menuOverlay != null) {
+            root.removeView(menuOverlay);
+            menuOverlay = null;
+            return;
+        }
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0x66000000);
+        scrim.setOnClickListener(v -> toggleMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(8f * density);
+        panel.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xEE1B1B1F);
+        bg.setCornerRadius(14f * density);
+        panel.setBackground(bg);
+
+        addMenuItem(panel, "Keyboard", v -> {
+            toggleMenu();
+            showKeyboard();
+        });
+        addMenuItem(panel, controlsHidden ? "Show controls" : "Hide controls", v -> {
+            controlsHidden = !controlsHidden;
+            applyControlsVisibility();
+            toggleMenu();
+        });
+        addMenuItem(panel, "Pause (ESC)", v -> {
+            toggleMenu();
+            CallbackBridge.nativeSendKey(256, 0, PRESS, 0);
+            CallbackBridge.nativeSendKey(256, 0, RELEASE, 0);
+        });
+        final Button[] force = new Button[1];
+        force[0] = addMenuItem(panel, "Force close game", v -> {
+            if (force[0].getText().toString().startsWith("Tap again")) {
+                Process.killProcess(Process.myPid());
+            } else {
+                force[0].setText("Tap again to close");
+            }
+        });
+
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
+                Math.round(200f * density), ViewGroup.LayoutParams.WRAP_CONTENT);
+        pp.gravity = Gravity.TOP | Gravity.END;
+        pp.topMargin = Math.round(52f * density);
+        pp.rightMargin = Math.round(8f * density);
+        scrim.addView(panel, pp);
+        menuOverlay = scrim;
+        root.addView(scrim, match());
+    }
+
+    private Button addMenuItem(LinearLayout panel, String label, View.OnClickListener action) {
+        Button item = new Button(this);
+        item.setText(label);
+        item.setAllCaps(false);
+        item.setTextColor(Color.WHITE);
+        item.setBackgroundColor(Color.TRANSPARENT);
+        item.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        item.setOnClickListener(action);
+        panel.addView(item, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(44f * density)));
+        return item;
+    }
+
+    private void applyControlsVisibility() {
+        int visibility = controlsHidden ? View.GONE : View.VISIBLE;
+        for (View v : controlViews) v.setVisibility(visibility);
     }
 }
